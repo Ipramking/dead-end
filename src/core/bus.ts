@@ -19,7 +19,9 @@ export type GameEventName =
   | 'level:complete'
   | 'hurt'
   | 'heal'
-  | 'gravity:flip';
+  | 'gravity:flip'
+  | 'switch'
+  | 'teleport';
 
 export interface GameEventPayload {
   [key: string]: unknown;

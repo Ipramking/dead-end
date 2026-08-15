@@ -3,6 +3,7 @@ import { LevelManager } from './LevelManager';
 import { Level } from './Level';
 import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
+import { LEVEL_04 } from './levels/level04';
 
 describe('checkpoints — where you land when you run out of hearts', () => {
   const lm = new LevelManager();
@@ -32,5 +33,26 @@ describe('level parsing — trigger tiles', () => {
     const lvl = new Level(LEVEL_02);
     expect(lvl.gravityPads.length).toBe(2);
     expect(lvl.plates.length).toBe(0);
+  });
+});
+
+describe('switches, doors, teleporters', () => {
+  it('a door opens/closes with its switch channel', () => {
+    const lvl = new Level(LEVEL_04);
+    const door = lvl.dynamics.find((d) => d.type === 'door')!;
+    expect(door).toBeTruthy();
+    // Channel starts off → gate is shut (solid).
+    expect(door.isSolidNow()).toBe(true);
+    lvl.toggleChannel('gate');
+    expect(door.isSolidNow()).toBe(false); // open
+    lvl.toggleChannel('gate');
+    expect(door.isSolidNow()).toBe(true); // shut again
+  });
+
+  it('level 04 wires a switch and a teleporter', () => {
+    const lvl = new Level(LEVEL_04);
+    expect(lvl.switches.length).toBe(1);
+    expect(lvl.teleporters.length).toBe(1);
+    expect(lvl.teleporters[0].toX).toBe(35);
   });
 });

@@ -13,7 +13,7 @@ import type { LevelData } from '../core/types';
 import type { PhysicsBody } from '../physics/PhysicsBody';
 import type { SolidGrid } from '../physics/PhysicsWorld';
 import { biomeFor, type Biome } from './biomes';
-import { DynamicObject } from './dynamics';
+import { DynamicObject, type SwitchSpec, type TeleporterSpec } from './dynamics';
 
 interface Pt { x: number; y: number; }
 
@@ -30,8 +30,13 @@ export class Level implements SolidGrid {
   readonly plates: Pt[] = [];
   /** Gravity pads ('G') — stepping one flips gravity. */
   readonly gravityPads: Pt[] = [];
-  /** Moving / fake / vanishing / breakable platforms (§6–7). */
+  /** Moving / fake / vanishing / breakable / door platforms (§6–7). */
   readonly dynamics: DynamicObject[] = [];
+  /** Named on/off states that switches set and doors read. */
+  readonly channels: Record<string, boolean> = {};
+  readonly switches: SwitchSpec[] = [];
+  readonly teleporters: TeleporterSpec[] = [];
+  private switchGfx?: Phaser.GameObjects.Graphics;
   private portalView?: Phaser.GameObjects.Container;
   private spikeGfx?: Phaser.GameObjects.Graphics;
 
@@ -40,7 +45,60 @@ export class Level implements SolidGrid {
     this.cols = Math.max(...data.grid.map((r) => r.length));
     this.biome = biomeFor(data.world);
     this.parse();
-    for (const spec of data.dynamics ?? []) this.dynamics.push(new DynamicObject(spec));
+    for (const spec of data.dynamics ?? []) {
+      const d = new DynamicObject(spec);
+      d.bindChannels(this.channels);
+      this.dynamics.push(d);
+    }
+    for (const s of data.switches ?? []) {
+      this.switches.push(s);
+      if (!(s.channel in this.channels)) this.channels[s.channel] = false;
+    }
+    for (const t of data.teleporters ?? []) this.teleporters.push(t);
+  }
+
+  // ── switches / channels (spec §6) ─────────────────────────
+  toggleChannel(channel: string): void {
+    this.channels[channel] = !this.channels[channel];
+  }
+
+  setChannel(channel: string, on: boolean): void {
+    this.channels[channel] = on;
+  }
+
+  private switchOccupied: boolean[] = [];
+
+  /** Apply switch logic for the body's position. Toggle-switches flip their
+   *  channel on the frame you step on; hold-switches are on only while stood
+   *  on. Returns true if any channel changed (for a click/sfx). */
+  handleSwitches(body: PhysicsBody): boolean {
+    let changed = false;
+    this.switches.forEach((s, i) => {
+      const over = this.overlapsTile(body, { x: s.x, y: s.y });
+      const was = this.switchOccupied[i] ?? false;
+      if (s.mode === 'hold') {
+        if (this.channels[s.channel] !== over) { this.channels[s.channel] = over; changed = true; }
+      } else if (over && !was) {
+        this.toggleChannel(s.channel);
+        changed = true;
+      }
+      this.switchOccupied[i] = over;
+    });
+    return changed;
+  }
+
+  /** A teleporter the body overlaps (with its destination), or null. */
+  teleporterAt(body: PhysicsBody): TeleporterSpec | null {
+    for (const t of this.teleporters) {
+      const w = t.w ?? 1;
+      const h = t.h ?? 1;
+      const tx = t.x * TILE;
+      const ty = t.y * TILE;
+      if (body.right > tx && body.left < tx + w * TILE && body.bottom > ty && body.top < ty + h * TILE) {
+        return t;
+      }
+    }
+    return null;
   }
 
   /** Advance moving/toggling platforms one fixed step (called by the scene). */
@@ -122,9 +180,43 @@ export class Level implements SolidGrid {
     this.drawSolids(scene);
     this.drawTriggers(scene);
     for (const d of this.dynamics) d.draw(scene, this.biome);
+    this.drawTeleporters(scene);
+    this.switchGfx = scene.add.graphics().setDepth(3);
+    this.redrawSwitches();
     this.spikeGfx = scene.add.graphics().setDepth(3);
     this.redrawSpikes();
     this.portalView = this.drawPortal(scene);
+  }
+
+  private drawTeleporters(scene: Phaser.Scene): void {
+    const g = scene.add.graphics().setDepth(3);
+    for (const t of this.teleporters) {
+      const w = (t.w ?? 1) * TILE;
+      const h = (t.h ?? 1) * TILE;
+      const cx = t.x * TILE + w / 2;
+      const cy = t.y * TILE + h / 2;
+      g.fillStyle(0x35e0e0, 0.12);
+      g.fillCircle(cx, cy, Math.max(w, h) * 0.85);
+      g.lineStyle(2, 0x35e0e0, 0.9);
+      g.strokeCircle(cx, cy, Math.min(w, h) * 0.5);
+      g.fillStyle(0x35e0e0, 0.7);
+      g.fillCircle(cx, cy, Math.min(w, h) * 0.22);
+    }
+  }
+
+  private redrawSwitches(): void {
+    const g = this.switchGfx;
+    if (!g) return;
+    g.clear();
+    for (const s of this.switches) {
+      const on = this.channels[s.channel] === true;
+      const px = s.x * TILE;
+      const py = s.y * TILE;
+      g.fillStyle(this.biome.platformShadow, 1);
+      g.fillRoundedRect(px + 6, py + TILE - 12, TILE - 12, 10, 3);
+      g.fillStyle(on ? 0x53e38c : 0x686c78, on ? 1 : 0.9);
+      g.fillRoundedRect(px + 9, py + TILE - 16, TILE - 18, 7, 3);
+    }
   }
 
   private drawTriggers(scene: Phaser.Scene): void {
@@ -234,6 +326,7 @@ export class Level implements SolidGrid {
   /** Animate the portal pulse + dynamic platforms (called each render frame). */
   update(tMs: number): void {
     for (const d of this.dynamics) d.syncView();
+    this.redrawSwitches();
     if (!this.portalView) return;
     const p = 0.5 + 0.5 * Math.sin(tMs / 320);
     const glow = this.portalView.getData('glow') as Phaser.GameObjects.Ellipse;
