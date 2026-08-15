@@ -151,6 +151,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     // Fixed-step physics — advance platforms first so the player rides them.
     this.world.run(delta / 1000, (dt) => {
       this.level.updateDynamics(dt);
+      this.level.updateHazards(dt, this.player.body);
       this.player.fixedUpdate(dt);
       // Learn how they play: moving vs standing still (spec §40).
       getGame().behaviour.sample(dt, Math.abs(this.player.body.vel.x) > 6);
@@ -394,7 +395,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   }
 
   disableHazards(): void {
-    this.level.clearSpikes();
+    this.level.clearHazards();
     this.cameras.main.flash(180, 80, 180, 255);
   }
 
@@ -422,10 +423,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
   addHazards(): void {
     // Drop fresh teeth onto the path the player still has to cross.
-    this.level.addSpikes([
-      { x: 19, y: 14 }, { x: 20, y: 14 },
-      { x: 28, y: 14 }, { x: 29, y: 14 },
-    ]);
+    this.level.addHazards([
+      { kind: 'spike', x: 19, y: 14, w: 1, h: 1, killInset: 5 },
+      { kind: 'spike', x: 20, y: 14, w: 1, h: 1, killInset: 5 },
+      { kind: 'spike', x: 28, y: 14, w: 1, h: 1, killInset: 5 },
+      { kind: 'spike', x: 29, y: 14, w: 1, h: 1, killInset: 5 },
+    ], this);
     if (getGame().save.get().settings.screenShake) this.cameras.main.shake(220, 0.01);
   }
 

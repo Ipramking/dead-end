@@ -1,0 +1,214 @@
+// ─────────────────────────────────────────────────────────────
+// HAZARDS  (design sheet §3, §5, §6, §7)
+// The same visual — spikes, a blade, or nothing at all — behaving
+// differently every time is the core of "the terrain is the antagonist".
+// A hazard has a VISUAL and a KILL box that need not match, plus rules
+// for when it is lethal and when it is even visible.
+//
+// Variants (design §5), all expressed with a few flags:
+//   normal      — visible, lethal
+//   fake        — visible, harmless            (harmless)
+//   hidden      — appears + arms only once you're near/past (hiddenUntilNear)
+//   delayed     — visible, lethal only AFTER you pass it     (armAfterPass)
+//   retractable — vanishes + goes safe when you're close     (retractNear)
+//   safe-to-land— top is safe, sides/below kill              (landable)
+//   reverse     — a 'zone' (invisible) kill box beside a harmless spike
+//   required    — a landable spike over a pit (design; uses landable)
+//   conditional — lethal only while a channel matches         (channel)
+// Blades add movement (axis/range/speed) or spin (rotate).
+// ─────────────────────────────────────────────────────────────
+
+import Phaser from 'phaser';
+import { TILE } from '../core/constants';
+import type { PhysicsBody } from '../physics/PhysicsBody';
+import type { DeathCause } from '../core/types';
+
+export type HazardKind = 'spike' | 'blade' | 'zone';
+
+export interface HazardSpec {
+  kind: HazardKind;
+  /** Top-left in TILE units. */
+  x: number;
+  y: number;
+  /** Size in TILE units (kind defaults: spike 1×0.6, blade 1.2×1.2, zone 1×1). */
+  w?: number;
+  h?: number;
+
+  // deception flags
+  harmless?: boolean;         // looks dangerous, never hurts (fake / safe blade)
+  hiddenUntilNear?: boolean;  // invisible + inert until the player is close/past
+  armAfterPass?: boolean;     // inert until the player has passed it (backtrack trap)
+  retractNear?: boolean;      // becomes invisible + inert while the player is close
+  landable?: boolean;         // safe to land on top; sides/below still kill
+  /** Shrink the kill box vs the visual (px) — grazing the edge is safe. */
+  killInset?: number;
+  /** Conditional: lethal only while channel === lethalWhen (default true). */
+  channel?: string;
+  lethalWhen?: boolean;
+
+  // blade movement
+  axis?: 'x' | 'y';
+  range?: number; // tiles
+  speed?: number; // px/s
+  rotate?: boolean;
+}
+
+export class Hazard {
+  readonly kind: HazardKind;
+  x: number;
+  y: number;
+  readonly w: number;
+  readonly h: number;
+
+  private readonly spec: HazardSpec;
+  private readonly baseX: number;
+  private readonly baseY: number;
+  private t = 0;
+  private armed: boolean;
+  private passed = false;
+  private retracted = false;
+  private angle = 0;
+  private channels?: Record<string, boolean>;
+  gfx?: Phaser.GameObjects.Graphics;
+
+  constructor(spec: HazardSpec) {
+    this.spec = spec;
+    this.kind = spec.kind;
+    const dw = spec.kind === 'blade' ? 1.2 : 1;
+    const dh = spec.kind === 'spike' ? 0.6 : spec.kind === 'blade' ? 1.2 : 1;
+    this.w = (spec.w ?? dw) * TILE;
+    this.h = (spec.h ?? dh) * TILE;
+    this.x = spec.x * TILE;
+    this.y = spec.y * TILE;
+    this.baseX = this.x;
+    this.baseY = this.y;
+    // Delayed / hidden hazards start inert.
+    this.armed = !(spec.armAfterPass || spec.hiddenUntilNear);
+  }
+
+  bindChannels(channels: Record<string, boolean>): void {
+    this.channels = channels;
+  }
+
+  get left(): number { return this.x; }
+  get right(): number { return this.x + this.w; }
+  get top(): number { return this.y; }
+  get bottom(): number { return this.y + this.h; }
+
+  update(dt: number, body: PhysicsBody): void {
+    this.t += dt;
+
+    // Blade movement (ping-pong) + spin.
+    if (this.kind === 'blade' && this.spec.axis && this.spec.range) {
+      const range = this.spec.range * TILE;
+      const speed = this.spec.speed ?? 80;
+      const period = (range * 2) / speed;
+      const phase = period > 0 ? (this.t % period) / period : 0;
+      const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2;
+      const off = tri * range;
+      if (this.spec.axis === 'x') this.x = this.baseX + off;
+      else this.y = this.baseY + off;
+    }
+    if (this.spec.rotate) this.angle += dt * (this.spec.speed ?? 240);
+
+    const px = body.centerX;
+    if (!this.passed && px > this.right) this.passed = true;
+
+    if (this.spec.armAfterPass && this.passed) this.armed = true;
+    if (this.spec.hiddenUntilNear && Math.abs(px - (this.x + this.w / 2)) < TILE * 3) this.armed = true;
+    if (this.spec.retractNear) {
+      const near =
+        body.right > this.x - TILE && body.left < this.right + TILE &&
+        body.bottom > this.y - TILE && body.top < this.bottom + TILE;
+      this.retracted = near;
+    }
+  }
+
+  isVisible(): boolean {
+    if (this.kind === 'zone') return false; // invisible kill box
+    if (this.spec.hiddenUntilNear && !this.armed) return false;
+    if (this.spec.retractNear && this.retracted) return false;
+    return true;
+  }
+
+  isLethalNow(): boolean {
+    if (this.spec.harmless) return false;
+    if (!this.armed) return false;
+    if (this.retracted) return false;
+    if (this.spec.channel) {
+      const on = this.channels?.[this.spec.channel] === true;
+      if (on !== (this.spec.lethalWhen ?? true)) return false;
+    }
+    return true;
+  }
+
+  /** Does this hazard kill the body right now? */
+  hits(body: PhysicsBody): boolean {
+    if (!this.isLethalNow()) return false;
+    const inset = this.spec.killInset ?? 0;
+    const kx = this.x + inset;
+    const ky = this.y + inset;
+    const kw = this.w - inset * 2;
+    const kh = this.h - inset * 2;
+    const overlap =
+      body.right > kx && body.left < kx + kw && body.bottom > ky && body.top < ky + kh;
+    if (!overlap) return false;
+
+    // Safe-to-land: coming down onto the top is fine; sides/below kill.
+    if (this.spec.landable) {
+      const landingOnTop = body.vel.y >= 0 && body.bottom - ky < 12;
+      if (landingOnTop) return false;
+    }
+    return true;
+  }
+
+  cause(): DeathCause {
+    return this.kind === 'blade' ? 'crush' : 'spike';
+  }
+
+  // ── rendering ─────────────────────────────────────────────
+  draw(scene: Phaser.Scene, color: number): void {
+    this.gfx = scene.add.graphics().setDepth(3);
+    this.color = color;
+    this.syncView();
+  }
+
+  private color = 0xff3b3b;
+
+  syncView(): void {
+    const g = this.gfx;
+    if (!g) return;
+    g.clear();
+    if (!this.isVisible()) return;
+
+    // Fake hazards read a touch dimmer — a *possible* subtle tell (design §14).
+    const alpha = this.spec.harmless ? 0.72 : 1;
+
+    if (this.kind === 'spike') {
+      g.fillStyle(this.color, alpha);
+      const teeth = Math.max(1, Math.round(this.w / (TILE / 3)));
+      const tw = this.w / teeth;
+      for (let i = 0; i < teeth; i++) {
+        const bx = this.x + i * tw;
+        g.fillTriangle(bx, this.bottom, bx + tw / 2, this.top, bx + tw, this.bottom);
+      }
+    } else if (this.kind === 'blade') {
+      const cx = this.x + this.w / 2;
+      const cy = this.y + this.h / 2;
+      const r = Math.min(this.w, this.h) / 2;
+      g.fillStyle(this.color, alpha);
+      // A simple 4-point rotating blade.
+      for (let k = 0; k < 4; k++) {
+        const a = this.angle + (k * Math.PI) / 2;
+        g.fillTriangle(
+          cx + Math.cos(a) * r, cy + Math.sin(a) * r,
+          cx + Math.cos(a + 0.4) * r * 0.35, cy + Math.sin(a + 0.4) * r * 0.35,
+          cx + Math.cos(a - 0.4) * r * 0.35, cy + Math.sin(a - 0.4) * r * 0.35,
+        );
+      }
+      g.fillStyle(0x151822, 1);
+      g.fillCircle(cx, cy, r * 0.25);
+    }
+    // 'zone' draws nothing — it is the invisible trap around other things.
+  }
+}

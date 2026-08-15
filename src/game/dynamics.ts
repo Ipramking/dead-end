@@ -16,7 +16,10 @@ import Phaser from 'phaser';
 import { TILE } from '../core/constants';
 import type { Biome } from './biomes';
 
-export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door';
+// mover: solid, slides · fake: looks solid, isn't · vanish: blinks solid
+// breakable: crumbles when stood on · door: channel-toggled · ghost: solid
+// but INVISIBLE (invisible block / hidden platform, design §4)
+export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door' | 'ghost';
 
 export interface DynamicSpec {
   type: DynType;
@@ -151,6 +154,7 @@ export class DynamicObject {
       case 'vanish': return this.vanishVisible();
       case 'breakable': return !this.broken;
       case 'door': return !this.doorOpen();
+      case 'ghost': return true; // solid but invisible
       default: return true; // mover
     }
   }
@@ -244,6 +248,7 @@ export class DynamicObject {
     const g = this.gfx;
     if (!g) return;
     g.clear();
+    if (this.type === 'ghost') return; // invisible by design
     // Nothing to draw when a vanish/breakable is currently gone.
     if (this.type === 'vanish' && !this.vanishVisible()) return;
     if (this.type === 'breakable' && this.broken) return;

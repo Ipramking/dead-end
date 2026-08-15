@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import type { DynamicSpec, SwitchSpec, TeleporterSpec } from '../game/dynamics';
+import type { HazardSpec } from '../game/hazards';
 
 /** Values Baby scripts and the save file can hold. Kept primitive & JSON-safe. */
 export type MemoryValue = number | string | boolean;
@@ -30,6 +31,8 @@ export interface LevelData {
   switches?: SwitchSpec[];
   /** Teleporter pads (§6). */
   teleporters?: TeleporterSpec[];
+  /** Deceptive hazards beyond the '^' grid char (§3, §5). */
+  hazards?: HazardSpec[];
 }
 
 /** The persistent save document (spec §3, §23). Versioned for migration. */

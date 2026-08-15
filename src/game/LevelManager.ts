@@ -12,8 +12,9 @@ import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
 import { LEVEL_03 } from './levels/level03';
 import { LEVEL_04 } from './levels/level04';
+import { LEVEL_05 } from './levels/level05';
 
-const REGISTRY: LevelData[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04];
+const REGISTRY: LevelData[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05];
 
 export class LevelManager {
   get count(): number {
