@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PhysicsWorld, type SolidGrid } from './PhysicsWorld';
 import { PhysicsBody } from './PhysicsBody';
 import { PHYSICS, TILE } from '../core/constants';
+import { DynamicObject } from '../game/dynamics';
 
 // A floor at tile-row 10, ceiling at tile-row 0. Everything else open.
 const grid: SolidGrid = {
@@ -39,5 +40,61 @@ describe('gravity-aware physics (gravity-flip support)', () => {
     body.vel.y = PHYSICS.maxFallSpeed;
     settle(world, body);
     expect(body.bottom).toBeLessThanOrEqual(10 * TILE + 0.5);
+  });
+});
+
+describe('dynamic terrain', () => {
+  const empty: SolidGrid = { isSolid: () => false };
+
+  function stepBoth(world: PhysicsWorld, body: PhysicsBody, d: DynamicObject, n: number): void {
+    for (let i = 0; i < n; i++) {
+      d.update(PHYSICS.fixedDt);
+      world.step(body, PHYSICS.fixedDt);
+    }
+  }
+
+  it('carries the player along a horizontal mover', () => {
+    const world = new PhysicsWorld(empty);
+    const mover = new DynamicObject({ type: 'mover', x: 5, y: 10, w: 3, h: 0.5, axis: 'x', range: 4, speed: 60 });
+    world.dynamics = [mover];
+    // Start standing just above the platform top.
+    const body = new PhysicsBody(5 * TILE + 12, 10 * TILE - 30, 22, 30);
+
+    stepBoth(world, body, mover, 12); // settle onto it
+    expect(body.onGround).toBe(true);
+
+    const bodyX0 = body.pos.x;
+    const platX0 = mover.left;
+    stepBoth(world, body, mover, 40);
+    // The player tracked the platform's horizontal movement (carried).
+    const platMoved = mover.left - platX0;
+    const bodyMoved = body.pos.x - bodyX0;
+    expect(Math.abs(bodyMoved - platMoved)).toBeLessThan(4);
+    expect(Math.abs(platMoved)).toBeGreaterThan(8); // it actually moved
+  });
+
+  it('lets the player fall straight through a fake platform', () => {
+    const world = new PhysicsWorld(empty);
+    const fake = new DynamicObject({ type: 'fake', x: 5, y: 12, w: 3, h: 0.5 });
+    world.dynamics = [fake];
+    const body = new PhysicsBody(5 * TILE + 12, 8 * TILE, 22, 30);
+    stepBoth(world, body, fake, 60);
+    expect(body.top).toBeGreaterThan(12 * TILE); // passed the fake, still falling
+    expect(body.onGround).toBe(false);
+  });
+
+  it('crumbles a breakable platform after you linger, then it returns', () => {
+    const world = new PhysicsWorld(empty);
+    const b = new DynamicObject({ type: 'breakable', x: 5, y: 10, w: 3, h: 0.5, breakDelay: 0.3, respawn: 0.5 });
+    world.dynamics = [b];
+    const body = new PhysicsBody(5 * TILE + 12, 10 * TILE - 30, 22, 30);
+
+    stepBoth(world, body, b, 8); // land + stand
+    expect(body.onGround).toBe(true);
+    stepBoth(world, body, b, 60); // linger → it breaks and we drop
+    expect(b.isSolidNow()).toBe(false);
+    // After the respawn window it becomes solid again.
+    for (let i = 0; i < 90; i++) b.update(PHYSICS.fixedDt);
+    expect(b.isSolidNow()).toBe(true);
   });
 });

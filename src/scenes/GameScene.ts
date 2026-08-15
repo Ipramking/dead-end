@@ -66,6 +66,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
     this.level = this.levels.build(levelNum);
     this.world = new PhysicsWorld(this.level);
+    this.world.dynamics = this.level.dynamics; // moving/deceptive platforms
     this.controls = new InputManager();
 
     this.drawSky();
@@ -145,8 +146,11 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.gravityCooldown = Math.max(0, this.gravityCooldown - delta / 1000);
     if (this.paused || this.dying || this.completing || this.questioning) return;
 
-    // Fixed-step physics.
-    this.world.run(delta / 1000, (dt) => this.player.fixedUpdate(dt));
+    // Fixed-step physics — advance platforms first so the player rides them.
+    this.world.run(delta / 1000, (dt) => {
+      this.level.updateDynamics(dt);
+      this.player.fixedUpdate(dt);
+    });
 
     // Environmental triggers (checked before hazards so a pad can save you).
     this.checkGravityPads();
