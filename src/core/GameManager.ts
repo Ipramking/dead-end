@@ -15,6 +15,8 @@ import { QuestionSystem } from '../systems/QuestionSystem';
 import type { GameplayHooks } from '../scripting/GameplayHooks';
 import { SCRIPT_LIBRARY } from '../../scripts';
 import type { DeathCause } from './types';
+import type Phaser from 'phaser';
+import type { InputManager } from '../input/InputManager';
 
 type SayListener = (text: string) => void;
 
@@ -28,6 +30,13 @@ export class GameManager {
 
   /** The live level's consequence surface (set by the active GameScene). */
   private gameplay: GameplayHooks | null = null;
+
+  // Seams for parallel feature work (audio/FX/touch). The active GameScene
+  // publishes itself + its input here so add-on systems (DeathFx, touch
+  // controls) can render into the scene and drive input without editing
+  // gameplay code. Null whenever no level is running.
+  activeScene: Phaser.Scene | null = null;
+  activeControls: InputManager | null = null;
 
   private sayListeners = new Set<SayListener>();
   /** Snapshot of firstRun *at boot* — the intro/NG+ decisions read this,

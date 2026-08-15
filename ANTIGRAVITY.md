@@ -1,0 +1,97 @@
+# DEAD END — Antigravity work order
+
+You (Antigravity) are building **half** of DEAD END's remaining features **in parallel** with
+another agent (Claude) who owns the core engine. This document is your contract. Read
+`README.md` first for the big picture, then follow the rules below **exactly** to avoid merge
+conflicts.
+
+## Ground rules
+
+1. **Work on a branch.** `git checkout -b feat/antigravity` off `master`. Do NOT commit to
+   `master`. Open a PR when a bucket is done; we merge in.
+2. **Own your files. Do not edit the "hands-off" list.** If you think you need a change in a
+   hands-off file, add a `// ANTIGRAVITY-NEEDS:` comment in YOUR file describing the seam you
+   want and move on — don't edit theirs.
+3. **Subscribe, don't wire.** Cross-cutting hooks come through the event bus
+   (`src/core/bus.ts`) and the seams on `GameManager`. Prefer those over editing gameplay code.
+4. **Keep the quality bar (README/spec §47):** real art direction, consistent typography from
+   `src/core/theme.ts`, no placeholder rectangles in shipped UI, mobile + desktop.
+5. **Every change must pass** `npm run build` (tsc + vite) and `npm test`. Add tests for logic.
+6. **No AI attribution in commits.** Plain messages; the human is the sole author.
+
+## Hands-off files (Claude owns these — do NOT edit)
+
+```
+src/physics/**          src/game/Player.ts      src/game/Level.ts
+src/game/LevelManager.ts  src/game/levels/**    src/scenes/GameScene.ts
+src/core/GameManager.ts   src/core/bus.ts        src/baby/**   scripts/**
+src/systems/SaveSystem.ts src/systems/MemorySystem.ts
+src/systems/HealthSystem.ts  src/systems/QuestionSystem.ts
+src/scripting/**          src/input/**
+```
+
+You MAY add ONE import line to `src/main.ts` per system (to self-init it). Coordinate if it
+conflicts.
+
+## Seams available to you
+
+- **Event bus** — `import { bus } from './core/bus'`. Subscribe:
+  `bus.on('death', ({cause,x,y}) => …)`. Events currently emitted:
+  `jump`, `land`, `death` (`{cause,x,y}`), `portal`, `question:open` (`{id}`),
+  `question:answer` (`{id,choice}`), `level:start` (`{level,world}`),
+  `level:complete` (`{level}`), `gravity:flip`. Need another emit point? Add a
+  `// ANTIGRAVITY-NEEDS:` note; Claude will add it.
+- **Active scene + input** — `import { getGame } from './core/GameManager'`.
+  `getGame().activeScene` is the live `Phaser.Scene` (add your GameObjects to it);
+  `getGame().activeControls?.setTouch({left,right,jump})` drives movement from touch.
+  Both are `null` when no level is running — always null-check.
+- **Theme** — `src/core/theme.ts` (`COLOR`, `CSS`, `FONT`, `hex()`). Use it everywhere.
+- **Biome palette shape** — `src/game/biomes.ts` exports `BIOMES` and the `Biome` interface.
+  You append worlds 2–5 here (see bucket 4). This is the ONE game/ file you own.
+
+---
+
+## Your buckets
+
+### Bucket 1 — Audio (spec §33–34)  ▷ files: `src/systems/AudioSystem.ts`, `src/audio/**`, `public/audio/**`
+Build an `AudioSystem` that self-initialises on import and subscribes to the bus.
+- Original, royalty-free (or generated) music that **evolves** by world / level / the game's
+  "intensity" (rises after level 30). Layered ambience. **Use silence deliberately** in tense
+  moments.
+- SFX for `jump`, `land`, `death` (vary by `cause`), `portal`, `question:open`,
+  `gravity:flip`, plus UI clicks.
+- Respect settings: read `getGame().save.get().settings` (`masterVolume`, `musicVolume`,
+  `sfxVolume`). React to menu vs gameplay via `level:start`.
+- Wire-up: add `import './systems/AudioSystem'` to `src/main.ts` (one line).
+
+### Bucket 2 — Biomes 2–5 palettes + art direction (spec §18–19)  ▷ file: `src/game/biomes.ts` (+ any `src/fx` bg helpers)
+Append `Biome` entries `2..5` to `BIOMES`:
+- 2 The Machinery, 3 The Inverted City, 4 The Forgotten Place, 5 The Impossible.
+- Follow the colour progression (soft/safe → intense → surreal/near-black). Keep the UI dark;
+  only the environment recolours. Optionally add parallax/background helpers that read the
+  current biome (Claude's Level calls `biomeFor(world)` — just fill the palettes richly).
+- Do NOT design level geometry (that's Claude's `levels/**`).
+
+### Bucket 3 — Touch controls + mobile/desktop packaging (spec §36)  ▷ files: `src/ui/TouchControls.ts`, `capacitor.config.ts`, `tauri.conf.json`, config only
+- A `TouchControls` overlay: left / right / JUMP buttons, on-brand, adjustable size, safe-area
+  aware, only shown on touch devices (or when `?touch=1`). Drive input via
+  `getGame().activeControls?.setTouch(...)`. Add haptics via the Vibration API, gated by
+  `settings.haptics`.
+- Mount it from a small always-on UI overlay scene you register in `src/main.ts` (append to the
+  scene array), OR instantiate against `getGame().activeScene` on `level:start`.
+- Packaging: add Capacitor (Android/iOS) and Tauri (desktop) configs + npm scripts. Verify
+  `npm run build` output loads under each. Landscape-first (spec §36).
+
+### Bucket 4 — Death FX variety + juice pass (spec §21, §24, §30)  ▷ files: `src/fx/**`
+- A `DeathFx` system (self-init, subscribes to `bus.on('death', {cause,x,y})`) that plays a
+  distinct particle/animation burst per cause (`spike`, `void`, `crush`, `unknown`) at the
+  player's position on `getGame().activeScene`.
+- Add tasteful juice on `jump`/`land`/`portal`/`gravity:flip` (dust, impact rings, hit-stop)
+  — subtle, not constant. Respect `settings.reducedMotion` and `settings.screenShake`.
+- Do NOT change death *logic* (Claude owns respawn/checkpoints); you only add the visuals.
+
+---
+
+## Definition of done per bucket
+Builds green, tests pass, works on desktop + a mobile viewport, uses the theme, no edits to
+hands-off files (beyond the allowed one-line `main.ts` import), PR opened against `master`.
