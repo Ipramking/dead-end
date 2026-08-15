@@ -1,0 +1,53 @@
+// ─────────────────────────────────────────────────────────────
+// SHARED TYPES — the data shapes that flow between systems.
+// Levels are data (spec §39); the save is a versioned document (§3).
+// ─────────────────────────────────────────────────────────────
+
+/** Values Baby scripts and the save file can hold. Kept primitive & JSON-safe. */
+export type MemoryValue = number | string | boolean;
+
+/** A single solid/hazard/portal cell layout is expressed as an ASCII grid.
+ *  Legend:
+ *    '.' empty      '#' solid      '^' spike (hazard, points up)
+ *    'P' player spawn/checkpoint    'E' exit portal
+ *    'T' pressure plate (can trigger a question)
+ *    'G' gravity pad (flips gravity when stepped on)
+ *  Rows are TILE-sized; short rows are padded with empty space.
+ */
+export interface LevelData {
+  id: number;
+  /** Human name, shown nowhere in-game by default but useful for tooling. */
+  name: string;
+  /** Biome / world index (1 = Quiet Garden). Drives environment palette. */
+  world: number;
+  /** ASCII rows describing the tile grid. */
+  grid: string[];
+}
+
+/** The persistent save document (spec §3, §23). Versioned for migration. */
+export interface SaveData {
+  version: number;
+  firstRunDone: boolean;
+  /** 1-based current level index the player is on / resumes into. */
+  currentLevel: number;
+  /** Current + max health (spec §8). */
+  health: number;
+  maxHealth: number;
+  deaths: number;
+  attempts: number;
+  /** Free-form key/value memory the Baby brain reads & writes (spec §5, §37). */
+  memory: Record<string, MemoryValue>;
+  settings: GameSettings;
+}
+
+export interface GameSettings {
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  screenShake: boolean;
+  reducedMotion: boolean;
+  haptics: boolean;
+}
+
+/** How the player last died — drives death message/animation variety (§30). */
+export type DeathCause = 'spike' | 'void' | 'crush' | 'unknown';

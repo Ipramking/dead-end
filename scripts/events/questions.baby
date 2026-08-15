@@ -1,0 +1,109 @@
+~ =====================================================
+~  QUESTIONS  —  the signature mechanic (spec §7, §10-12)
+~  Gated by AWARENESS: nothing here happens before level 30.
+~  From then on, at most ONE question per level, and only when
+~  the game decides to speak (rarely at first, more as you go).
+~  Which question is chosen is random, so no two runs feel alike.
+~
+~    maybe_ask(context)     — decide whether/what to ask
+~    on_answer(id, choice)  — inflict the consequence
+~ =====================================================
+
+spell maybe_ask(context) {
+  when awake() {
+    ~ One interaction per level, decided the first time the game
+    ~ feels like speaking on that level.
+    when recall("q_level") != level() {
+      when speaking() {
+        remember("q_level", level())
+        make pick be random_int(4)
+        when pick == 0 {
+          ask_question("trust", "DO YOU TRUST ME?", "YES", "NO", "ABSOLUTELY NOT")
+        }
+        otherwise when pick == 1 {
+          ask_question("easier", "DO YOU WANT ME TO MAKE THIS EASIER?", "YES", "NO")
+        }
+        otherwise when pick == 2 {
+          ask_question("waiting", "ARE YOU JUST GOING TO STAND THERE?", "NO", "YES")
+        }
+        otherwise {
+          ask_question("mercy", "THIS ONE'S GIVING YOU TROUBLE. EASIER?", "YES", "NO")
+        }
+      }
+    }
+  }
+}
+
+spell on_answer(id, choice) {
+  ~ =========== "make this easier?" ===========
+  when id == "easier" {
+    when choice == 0 {
+      ~ YES. The first time you ask for mercy, I lie about it. (§12)
+      when recall("easier_betrayed") == 0 {
+        remember("easier_betrayed", 1)
+        say("Interesting.")
+        add_hazards()
+        reverse_controls(yes)
+      }
+      otherwise {
+        say("Fine. Easier. This once.")
+        disable_hazards()
+        full_heal()
+      }
+    }
+    otherwise {
+      say("Good. I wasn't going to anyway.")
+    }
+  }
+
+  ~ =========== "do you trust me?" ===========
+  when id == "trust" {
+    when choice == 0 {
+      say("You shouldn't.")
+      reverse_controls(yes)
+    }
+    otherwise when choice == 1 {
+      say("Smart.")
+      full_heal()
+    }
+    otherwise {
+      say("...rude. Fine, here.")
+      disable_hazards()
+      reveal_path()
+    }
+  }
+
+  ~ =========== "going to stand there?" ===========
+  when id == "waiting" {
+    when choice == 1 {
+      say("Thought so.")
+      add_hazards()
+    }
+    otherwise {
+      say("Then move.")
+    }
+  }
+
+  ~ =========== "trouble? easier?" (genuine mercy) ===========
+  when id == "mercy" {
+    when choice == 0 {
+      say("There. Don't get used to it.")
+      disable_hazards()
+      full_heal()
+    }
+    otherwise {
+      say("Respect.")
+    }
+  }
+
+  ~ =========== pressure-plate "peek" ===========
+  when id == "peek" {
+    when choice == 0 {
+      say("Since you asked.")
+      reveal_path()
+    }
+    otherwise {
+      say("Brave.")
+    }
+  }
+}

@@ -1,0 +1,25 @@
+~ =====================================================
+~  ON DEATH  —  the game's reaction when you die.
+~  Silent for the first 29 levels (early game is just a
+~  hard platformer). Once the game is awake it comments,
+~  rarely at first, and remembers where you keep dying.
+~ =====================================================
+
+spell on_death(cause) {
+  when speaking() {
+    make here be deaths_here()
+
+    when here == 3 {
+      say("You're still doing that?")
+    }
+    otherwise when here == 5 {
+      say("Maybe try something different.")
+    }
+    otherwise when here == 10 {
+      say("Ten times. In the same spot.")
+    }
+    otherwise {
+      say("Hm.")
+    }
+  }
+}

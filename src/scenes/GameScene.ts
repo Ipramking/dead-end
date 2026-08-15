@@ -1,0 +1,423 @@
+// ─────────────────────────────────────────────────────────────
+// GAME SCENE  (spec §4, §20, §32)
+// Runs one level: builds the world, steps the custom physics on a
+// fixed accumulator, follows with the camera, draws the HUD, and
+// resolves win/death. Death and level events route through the Baby
+// brain (GameManager → EventManager → .baby hooks). This is where the
+// engine ↔ Baby ↔ memory loop is visible in play.
+// ─────────────────────────────────────────────────────────────
+
+import Phaser from 'phaser';
+import { COLOR, FONT, hex } from '../core/theme';
+import { PHYSICS, TILE } from '../core/constants';
+import { getGame } from '../core/GameManager';
+import type { DeathCause } from '../core/types';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { InputManager } from '../input/InputManager';
+import { Player } from '../game/Player';
+import { Level } from '../game/Level';
+import { LevelManager } from '../game/LevelManager';
+import { Hud } from '../ui/Hud';
+import { Toast } from '../ui/Toast';
+import { DeathOverlay } from '../ui/DeathOverlay';
+import { PauseOverlay } from '../ui/PauseOverlay';
+import { QuestionOverlay } from '../ui/QuestionOverlay';
+import type { GameplayHooks } from '../scripting/GameplayHooks';
+
+export class GameScene extends Phaser.Scene implements GameplayHooks {
+  private levels = new LevelManager();
+  private level!: Level;
+  private world!: PhysicsWorld;
+  private player!: Player;
+  private controls!: InputManager;
+  private hud!: Hud;
+  private toast!: Toast;
+  private deathOverlay!: DeathOverlay;
+  private pauseOverlay!: PauseOverlay;
+  private questionOverlay!: QuestionOverlay;
+
+  private paused = false;
+  private dying = false;
+  private completing = false;
+  private questioning = false;
+  private capturingDeathSay = false;
+  private pendingSay: string | null = null;
+  private baseGravityY = PHYSICS.gravity;
+  private unsub: () => void = () => {};
+
+  // Trigger bookkeeping.
+  private idleTime = 0;
+  private idleAsked = false;
+  private gravityCooldown = 0;
+  private platesFired = new Set<number>();
+
+  // Reversed-controls consequence state (temporary + telegraphed).
+  private reverseIndicator?: Phaser.GameObjects.Text;
+  private reverseTimer?: Phaser.Time.TimerEvent;
+
+  constructor() {
+    super('Game');
+  }
+
+  create(): void {
+    const game = getGame();
+    const levelNum = game.save.get().currentLevel;
+
+    this.level = this.levels.build(levelNum);
+    this.world = new PhysicsWorld(this.level);
+    this.controls = new InputManager();
+
+    this.drawSky();
+    this.level.build(this);
+    this.spawnParticles();
+
+    this.player = new Player(this, this.world, this.controls, this.level.spawn.x, this.level.spawn.y);
+
+    // Camera: follow the player within the level bounds.
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, this.level.pixelWidth, Math.max(this.level.pixelHeight, this.scale.height));
+    cam.startFollow(this.player.view, true, 0.12, 0.12);
+    cam.setDeadzone(160, 120);
+    cam.fadeIn(360, 9, 10, 15);
+
+    this.hud = new Hud(this, game.health, levelNum);
+    this.toast = new Toast(this);
+    this.deathOverlay = new DeathOverlay(this);
+    this.pauseOverlay = new PauseOverlay(this);
+    this.questionOverlay = new QuestionOverlay(this);
+
+    // Route the game's voice: death lines are captured for the overlay,
+    // everything else drifts in as a toast.
+    this.unsub = game.onSay((text) => {
+      if (this.capturingDeathSay) this.pendingSay = text;
+      else this.toast.show(text);
+    });
+
+    // Expose the live consequence surface to the Baby brain.
+    game.setGameplay(this);
+
+    // Begin the level (refills health, bumps attempts, fires on_level_start).
+    game.startLevel(levelNum);
+
+    // Question triggers: a beat after the level settles, and once more at a
+    // random moment mid-level. The Baby brain decides whether to actually ask.
+    this.time.delayedCall(1300, () => this.tryAsk('start'));
+    this.time.delayedCall(Phaser.Math.Between(4500, 8500), () => this.tryAsk('explore'));
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+  }
+
+  /** Ask the brain whether to interrupt with a question; show it if so. */
+  private tryAsk(context: string): void {
+    if (this.questioning || this.dying || this.completing || this.paused) return;
+    const game = getGame();
+    game.events.fire('maybe_ask', context);
+    const q = game.questions.consume();
+    if (q) this.openQuestion(q);
+  }
+
+  private openQuestion(q: { id: string; text: string; options: string[] }): void {
+    this.questioning = true;
+    if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.004);
+    this.questionOverlay.show(q, (choice) => {
+      // Consequences fire synchronously inside answerQuestion (on_answer hook).
+      getGame().answerQuestion(q.id, choice);
+      this.questioning = false;
+    });
+  }
+
+  override update(time: number, delta: number): void {
+    this.controls.update();
+    this.level.update(time);
+    this.player.syncView(delta);
+
+    // Pause toggle.
+    if (this.controls.consumePausePress() && !this.dying && !this.completing && !this.questioning) {
+      this.togglePause();
+    }
+    this.gravityCooldown = Math.max(0, this.gravityCooldown - delta / 1000);
+    if (this.paused || this.dying || this.completing || this.questioning) return;
+
+    // Fixed-step physics.
+    this.world.run(delta / 1000, (dt) => this.player.fixedUpdate(dt));
+
+    // Environmental triggers (checked before hazards so a pad can save you).
+    this.checkGravityPads();
+    this.checkPlates();
+    this.checkIdle(delta / 1000);
+
+    // Resolve outcomes after the step.
+    const hazard = this.level.hazardHit(this.player.body);
+    if (hazard) {
+      this.die(hazard);
+      return;
+    }
+    if (this.level.reachedPortal(this.player.body)) {
+      this.complete();
+    }
+  }
+
+  // ── environmental question / gravity triggers ─────────────
+  private checkGravityPads(): void {
+    if (this.gravityCooldown > 0) return;
+    if (this.level.gravityPadHit(this.player.body)) {
+      this.gravityCooldown = 0.55; // debounce so we don't flip every frame
+      this.flipGravity();
+      this.cameras.main.flash(200, 124, 108, 255);
+      if (getGame().save.get().settings.screenShake) this.cameras.main.shake(140, 0.006);
+    }
+  }
+
+  private checkPlates(): void {
+    if (this.questioning) return;
+    const pid = this.level.plateHit(this.player.body);
+    if (pid >= 0 && !this.platesFired.has(pid)) {
+      this.platesFired.add(pid);
+      getGame().memory.set('trigger_id', pid);
+      this.tryAsk('plate');
+    }
+  }
+
+  private checkIdle(dt: number): void {
+    // Standing still on the ground long enough gets the game's attention.
+    const still = Math.abs(this.player.body.vel.x) < 6 && this.player.body.onGround;
+    this.idleTime = still ? this.idleTime + dt : 0;
+    if (this.idleTime > 6 && !this.idleAsked && !this.questioning) {
+      this.idleAsked = true;
+      this.tryAsk('idle');
+    }
+  }
+
+  // ── death ─────────────────────────────────────────────────
+  // Losing a heart sends you back to the START of the level with your
+  // remaining hearts. Run OUT of hearts and you're bounced back to the
+  // last checkpoint level (1, 10, 20, …), where health refills.
+  private die(cause: DeathCause): void {
+    if (this.dying) return;
+    this.dying = true;
+    const game = getGame();
+
+    // Feedback: kick the camera, fade the character out.
+    if (game.save.get().settings.screenShake) this.cameras.main.shake(180, 0.012);
+    this.player.dead = true;
+    this.tweens.add({ targets: this.player.view, alpha: 0, scaleX: 0.2, scaleY: 0.2, duration: 260 });
+
+    // Spend a heart. `outOfHearts` when that was the last one.
+    const outOfHearts = game.health.hurt(1);
+
+    // Let the brain react (may say a line we capture for the overlay).
+    this.capturingDeathSay = true;
+    this.pendingSay = null;
+    game.registerDeath(cause);
+    if (outOfHearts) game.events.fire('on_out_of_hearts');
+    this.capturingDeathSay = false;
+
+    const checkpoint = this.levels.checkpointFor(game.save.get().currentLevel);
+    this.time.delayedCall(460, () => {
+      this.deathOverlay.show({
+        cause,
+        deaths: game.save.get().deaths,
+        sayLine: this.pendingSay ?? undefined,
+        outOfHearts,
+        checkpointLevel: checkpoint,
+        onRetry: () => (outOfHearts ? this.bounceToCheckpoint(checkpoint) : this.respawn()),
+        onQuit: () => this.toMenu(),
+      });
+    });
+  }
+
+  /** Lost a heart: back to the level's beginning, hearts intact. */
+  private respawn(): void {
+    this.player.respawn(this.level.spawn.x, this.level.spawn.y);
+    this.cameras.main.flash(160, 9, 10, 15);
+    this.dying = false;
+    this.idleTime = 0;
+    // Dying wipes the slate: controls (and any reversal) return to normal.
+    this.reverseControls(false);
+    // After respawning, the game may interrupt about how much you've died.
+    this.time.delayedCall(700, () => this.tryAsk('death'));
+  }
+
+  /** Out of hearts: fall back to the last checkpoint level and refill. */
+  private bounceToCheckpoint(checkpoint: number): void {
+    getGame().save.update({ currentLevel: checkpoint });
+    this.cameras.main.fadeOut(280, 9, 10, 15);
+    this.time.delayedCall(300, () => this.scene.restart()); // create() refills via startLevel
+  }
+
+  // ── completion ────────────────────────────────────────────
+  private complete(): void {
+    if (this.completing) return;
+    this.completing = true;
+    const game = getGame();
+    const levelNum = game.save.get().currentLevel;
+
+    game.completeLevel(); // fires on_level_complete, advances currentLevel
+
+    const { width, height } = this.scale;
+    const title = this.add
+      .text(width / 2, height / 2 - 20, `LEVEL ${String(levelNum).padStart(3, '0')} COMPLETE`, {
+        fontFamily: FONT.display,
+        fontSize: '40px',
+        color: hex(COLOR.success),
+      })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(1001).setLetterSpacing(3).setAlpha(0);
+    const sub = this.add
+      .text(width / 2, height / 2 + 34, 'HEALTH RESTORED', {
+        fontFamily: FONT.body, fontSize: '18px', color: hex(COLOR.text2),
+      })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(1001).setAlpha(0).setLetterSpacing(4);
+
+    this.tweens.add({ targets: title, alpha: 1, y: height / 2 - 30, duration: 400, ease: 'Back.out' });
+    this.tweens.add({ targets: sub, alpha: 1, delay: 260, duration: 400 });
+
+    this.cameras.main.fade(900, 9, 10, 15, false, (_c: unknown, p: number) => {
+      if (p >= 1) this.scene.restart(); // next level (clamped in P1 → loops L1)
+    });
+    // Ensure restart even if fade callback shape differs across versions.
+    this.time.delayedCall(1400, () => this.scene.restart());
+  }
+
+  // ── pause ─────────────────────────────────────────────────
+  private togglePause(): void {
+    if (this.pauseOverlay.isOpen) {
+      this.paused = false;
+      this.pauseOverlay.hide();
+      return;
+    }
+    this.paused = true;
+    this.pauseOverlay.show({
+      onResume: () => { this.paused = false; },
+      onRestart: () => { this.paused = false; this.player.respawn(this.level.spawn.x, this.level.spawn.y); },
+      onQuit: () => { this.paused = false; this.toMenu(); },
+    });
+  }
+
+  private toMenu(): void {
+    this.cameras.main.fadeOut(280, 9, 10, 15);
+    this.time.delayedCall(300, () => this.scene.start('Menu'));
+  }
+
+  // ── environment visuals ───────────────────────────────────
+  private drawSky(): void {
+    const g = this.add.graphics().setScrollFactor(0).setDepth(0);
+    g.fillGradientStyle(
+      this.level.biome.skyTop, this.level.biome.skyTop,
+      this.level.biome.skyBottom, this.level.biome.skyBottom, 1,
+    );
+    g.fillRect(0, 0, this.scale.width, this.scale.height);
+  }
+
+  private spawnParticles(): void {
+    // Subtle drifting motes so the world feels alive even when idle (§22).
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0xffffff, 1).fillCircle(4, 4, 3);
+    g.generateTexture('mote', 8, 8);
+    g.destroy();
+
+    this.add.particles(0, 0, 'mote', {
+      x: { min: 0, max: this.level.pixelWidth },
+      y: { min: 0, max: this.level.pixelHeight },
+      quantity: 1,
+      frequency: 260,
+      lifespan: 6000,
+      speedY: { min: -12, max: -3 },
+      speedX: { min: -6, max: 6 },
+      scale: { min: 0.15, max: 0.5 },
+      alpha: { start: 0.55, end: 0 }, // fade out over the mote's life
+      tint: this.level.biome.particle,
+    }).setDepth(1);
+  }
+
+  private cleanup(): void {
+    this.unsub();
+    getGame().setGameplay(null);
+    this.hud?.destroy();
+    this.toast?.destroy();
+  }
+
+  // ── GameplayHooks: MASSIVE question consequences (spec §11) ──
+  fullHeal(): void {
+    getGame().health.refill();
+    this.cameras.main.flash(220, 60, 200, 120);
+  }
+
+  grantHearts(n: number): void {
+    getGame().health.grant(n);
+    this.cameras.main.flash(220, 60, 200, 120);
+  }
+
+  disableHazards(): void {
+    this.level.clearSpikes();
+    this.cameras.main.flash(180, 80, 180, 255);
+  }
+
+  revealPath(): void {
+    // A bright beacon at the portal + a guiding pulse — mercy, for once.
+    const p = this.level.portalPos;
+    const beam = this.add
+      .rectangle(p.x, p.y - TILE * 5, 6, TILE * 10, COLOR.success, 0.5)
+      .setDepth(5);
+    this.tweens.add({ targets: beam, alpha: 0, duration: 2600, ease: 'Sine.out' });
+    this.level.setPortalVisible(true);
+  }
+
+  skipLevel(): void {
+    if (!this.completing) this.complete();
+  }
+
+  damage(n: number): void {
+    if (getGame().health.hurt(n)) this.die('unknown');
+  }
+
+  kill(): void {
+    this.die('unknown');
+  }
+
+  addHazards(): void {
+    // Drop fresh teeth onto the path the player still has to cross.
+    this.level.addSpikes([
+      { x: 19, y: 14 }, { x: 20, y: 14 },
+      { x: 28, y: 14 }, { x: 29, y: 14 },
+    ]);
+    if (getGame().save.get().settings.screenShake) this.cameras.main.shake(220, 0.01);
+  }
+
+  hidePortal(): void {
+    this.level.setPortalVisible(false);
+  }
+
+  reverseControls(on: boolean): void {
+    this.controls.setReversed(on);
+    this.reverseTimer?.remove();
+    this.reverseTimer = undefined;
+
+    if (on) {
+      // Telegraph it clearly so it reads as the game's doing, not a bug.
+      if (!this.reverseIndicator) {
+        this.reverseIndicator = this.add
+          .text(this.scale.width / 2, 40, '⇄  CONTROLS REVERSED', {
+            fontFamily: FONT.body, fontSize: '16px', color: hex(COLOR.danger),
+          })
+          .setOrigin(0.5, 0)
+          .setScrollFactor(0)
+          .setDepth(920);
+      }
+      this.reverseIndicator.setVisible(true).setAlpha(1);
+      this.tweens.add({ targets: this.reverseIndicator, alpha: 0.4, duration: 500, yoyo: true, repeat: -1 });
+      // It wears off on its own after a few seconds.
+      this.reverseTimer = this.time.delayedCall(9000, () => this.reverseControls(false));
+    } else if (this.reverseIndicator) {
+      this.tweens.killTweensOf(this.reverseIndicator);
+      this.reverseIndicator.setVisible(false);
+    }
+  }
+
+  setGravityScale(factor: number): void {
+    this.world.gravity.y = this.baseGravityY * factor;
+  }
+
+  flipGravity(): void {
+    this.world.gravity.y *= -1;
+  }
+}
