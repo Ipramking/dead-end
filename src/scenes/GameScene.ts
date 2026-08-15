@@ -11,6 +11,7 @@ import Phaser from 'phaser';
 import { COLOR, FONT, hex } from '../core/theme';
 import { PHYSICS, TILE } from '../core/constants';
 import { getGame } from '../core/GameManager';
+import { bus } from '../core/bus';
 import type { DeathCause } from '../core/types';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { InputManager } from '../input/InputManager';
@@ -93,11 +94,15 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       else this.toast.show(text);
     });
 
-    // Expose the live consequence surface to the Baby brain.
+    // Expose the live consequence surface to the Baby brain, and publish
+    // the scene + input as seams for add-on systems (audio/FX/touch).
     game.setGameplay(this);
+    game.activeScene = this;
+    game.activeControls = this.controls;
 
     // Begin the level (refills health, bumps attempts, fires on_level_start).
     game.startLevel(levelNum);
+    bus.emit('level:start', { level: levelNum, world: this.level.data.world });
 
     // Question triggers: a beat after the level settles, and once more at a
     // random moment mid-level. The Baby brain decides whether to actually ask.
@@ -119,8 +124,10 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private openQuestion(q: { id: string; text: string; options: string[] }): void {
     this.questioning = true;
     if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.004);
+    bus.emit('question:open', { id: q.id });
     this.questionOverlay.show(q, (choice) => {
       // Consequences fire synchronously inside answerQuestion (on_answer hook).
+      bus.emit('question:answer', { id: q.id, choice });
       getGame().answerQuestion(q.id, choice);
       this.questioning = false;
     });
@@ -163,6 +170,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     if (this.level.gravityPadHit(this.player.body)) {
       this.gravityCooldown = 0.55; // debounce so we don't flip every frame
       this.flipGravity();
+      bus.emit('gravity:flip');
       this.cameras.main.flash(200, 124, 108, 255);
       if (getGame().save.get().settings.screenShake) this.cameras.main.shake(140, 0.006);
     }
@@ -200,6 +208,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     // Feedback: kick the camera, fade the character out.
     if (game.save.get().settings.screenShake) this.cameras.main.shake(180, 0.012);
     this.player.dead = true;
+    bus.emit('death', { cause, x: this.player.x, y: this.player.y });
     this.tweens.add({ targets: this.player.view, alpha: 0, scaleX: 0.2, scaleY: 0.2, duration: 260 });
 
     // Spend a heart. `outOfHearts` when that was the last one.
@@ -253,6 +262,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     const levelNum = game.save.get().currentLevel;
 
     game.completeLevel(); // fires on_level_complete, advances currentLevel
+    bus.emit('portal', { level: levelNum });
+    bus.emit('level:complete', { level: levelNum });
 
     const { width, height } = this.scale;
     const title = this.add
@@ -331,7 +342,10 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
   private cleanup(): void {
     this.unsub();
-    getGame().setGameplay(null);
+    const g = getGame();
+    g.setGameplay(null);
+    if (g.activeScene === this) g.activeScene = null;
+    g.activeControls = null;
     this.hud?.destroy();
     this.toast?.destroy();
   }

@@ -9,6 +9,7 @@
 import Phaser from 'phaser';
 import { PHYSICS } from '../core/constants';
 import { COLOR } from '../core/theme';
+import { bus } from '../core/bus';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type { InputManager } from '../input/InputManager';
@@ -97,6 +98,7 @@ export class Player {
       this.jumpConsumed = false;
       this.squashX = 0.7;
       this.squashY = 1.35; // stretch along the launch
+      bus.emit('jump');
     }
 
     // Variable height: releasing early cuts velocity while still rising
@@ -114,6 +116,7 @@ export class Player {
     if (wasAir && this.body.onGround) {
       this.squashX = 1.3;
       this.squashY = 0.72;
+      bus.emit('land');
     }
 
     this.updateState();
