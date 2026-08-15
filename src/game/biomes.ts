@@ -18,16 +18,18 @@ export interface Biome {
 }
 
 export const BIOMES: Record<number, Biome> = {
+  // The ONE identity (design sheet §8–9): dark industrial geometry, high
+  // contrast, neon accents. Danger is red, the exit is green.
   1: {
     name: 'The Quiet Garden',
-    skyTop: 0x162a30,
-    skyBottom: 0x2a4a48,
-    platformFill: 0x33503f,
-    platformTop: 0x6cc07b,
-    platformShadow: 0x213729,
-    spike: 0xff3b4a,
-    portal: 0x7c6cff,
-    particle: 0xbfe8c9,
+    skyTop: 0x0b0d11,
+    skyBottom: 0x151822,
+    platformFill: 0x1f2430,
+    platformTop: 0x39415a,
+    platformShadow: 0x0e1015,
+    spike: 0xff3b3b,
+    portal: 0x00e676,
+    particle: 0x2b3550,
   },
   2: {
     name: 'The Machinery',

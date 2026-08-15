@@ -1,5 +1,36 @@
 # DEAD END — Antigravity work order
 
+> ## ROUND 2 (current) — the visual skin & atmosphere
+> Round 1 (audio, touch, death FX, packaging) is **merged into `master`**. Thank you.
+> Now read **`TERRAIN.md`** — the terrain overhaul is split; you own the **visual skin**. Work on a
+> fresh branch `feat/antigravity-2` off the latest `master`. New files only; use the seams (event
+> bus + `getGame().activeScene` / `activeControls`); do NOT edit gameplay/geometry files.
+>
+> Build to the official design sheet (dark industrial geometry, high contrast, neon accents; palette
+> already in `src/core/theme.ts`):
+> 1. **Character** (design §1) — the red hooded figure sprite + animations (idle/run/jump/fall/
+>    wall-slide/land). Claude will expose a `Player.setSkin(frames, config)` seam; until it lands,
+>    build the sprite sheet + animation config as an asset module and a `CharacterSkin` that plugs
+>    into that seam. Simple silhouette, highly readable, small.
+> 2. **Atmosphere** — a `BackgroundFx` (new file) rendering BEHIND gameplay via
+>    `getGame().activeScene`: layered background, parallax, subtle lighting/glow, ambient motes.
+>    React to `bus` events. NEVER affect collision.
+> 3. **Neon / juice polish** — additive glow on hazards/portals/switches, transitions, hit-stop,
+>    keyed off the bus. Overlay only.
+> 4. **HUD icons** (design §10) — heart/skull/clock/flag/portal icon art + a `HudIcons` module the
+>    HUD can opt into.
+> 5. Continue audio/packaging as needed.
+>
+> **Do NOT** build biomes 2–5 — the design mandates ONE visual identity. Leave the palettes you
+> already added; they're unused and harmless.
+> Definition of done: builds green, `npm test` passes, works desktop + mobile viewport, no edits to
+> Claude's gameplay/geometry files, PR against `master`.
+>
+> ---
+> (Round 1 order, for reference, below.)
+
+# DEAD END — Antigravity work order (round 1, completed)
+
 You (Antigravity) are building **half** of DEAD END's remaining features **in parallel** with
 another agent (Claude) who owns the core engine. This document is your contract. Read
 `README.md` first for the big picture, then follow the rules below **exactly** to avoid merge
