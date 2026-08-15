@@ -3,7 +3,7 @@
 // Levels are data (spec §39); the save is a versioned document (§3).
 // ─────────────────────────────────────────────────────────────
 
-import type { DynamicSpec } from '../game/dynamics';
+import type { DynamicSpec, SwitchSpec, TeleporterSpec } from '../game/dynamics';
 
 /** Values Baby scripts and the save file can hold. Kept primitive & JSON-safe. */
 export type MemoryValue = number | string | boolean;
@@ -26,6 +26,10 @@ export interface LevelData {
   grid: string[];
   /** Moving / deceptive / crumbling platforms layered over the grid (§6–7). */
   dynamics?: DynamicSpec[];
+  /** Switches that toggle door channels (§6). */
+  switches?: SwitchSpec[];
+  /** Teleporter pads (§6). */
+  teleporters?: TeleporterSpec[];
 }
 
 /** The persistent save document (spec §3, §23). Versioned for migration. */

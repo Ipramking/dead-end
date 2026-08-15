@@ -16,7 +16,7 @@ import Phaser from 'phaser';
 import { TILE } from '../core/constants';
 import type { Biome } from './biomes';
 
-export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable';
+export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door';
 
 export interface DynamicSpec {
   type: DynType;
@@ -39,6 +39,30 @@ export interface DynamicSpec {
   // breakable (seconds)
   breakDelay?: number;
   respawn?: number;
+  // door
+  /** A switch channel this door listens to. */
+  channel?: string;
+  /** true (default): open when the channel is ON; false: open when OFF. */
+  openWhen?: boolean;
+}
+
+/** A switch the player steps on; toggles a channel (spec §6). */
+export interface SwitchSpec {
+  x: number;
+  y: number;
+  channel: string;
+  /** 'toggle' (default) flips on each step; 'hold' is on only while stood on. */
+  mode?: 'toggle' | 'hold';
+}
+
+/** A teleporter pad that whisks the player to (toX, toY) in tiles (§6). */
+export interface TeleporterSpec {
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  toX: number;
+  toY: number;
 }
 
 export class DynamicObject {
@@ -73,6 +97,11 @@ export class DynamicObject {
   private respawnTimer = 0;
   private stoodThisStep = false;
 
+  // door
+  private readonly channel?: string;
+  private readonly openWhen: boolean;
+  private channels?: Record<string, boolean>;
+
   gfx?: Phaser.GameObjects.Graphics;
 
   constructor(spec: DynamicSpec) {
@@ -97,6 +126,14 @@ export class DynamicObject {
 
     this.breakDelay = spec.breakDelay ?? 0.35;
     this.respawn = spec.respawn ?? 2.5;
+
+    this.channel = spec.channel;
+    this.openWhen = spec.openWhen ?? true;
+  }
+
+  /** Doors read their open/closed state from the level's shared channels. */
+  bindChannels(channels: Record<string, boolean>): void {
+    this.channels = channels;
   }
 
   get left(): number { return this.x; }
@@ -113,8 +150,15 @@ export class DynamicObject {
       case 'fake': return false;
       case 'vanish': return this.vanishVisible();
       case 'breakable': return !this.broken;
+      case 'door': return !this.doorOpen();
       default: return true; // mover
     }
+  }
+
+  private doorOpen(): boolean {
+    if (!this.channel) return false; // no channel → permanently shut
+    const active = this.channels?.[this.channel] === true;
+    return active === this.openWhen;
   }
 
   /** Called by physics when the player is standing on this object. */
@@ -156,6 +200,27 @@ export class DynamicObject {
     this.stoodThisStep = false;
   }
 
+  private drawDoor(g: Phaser.GameObjects.Graphics): void {
+    const open = this.doorOpen();
+    if (open) {
+      // Faint frame so you can see where the gate was.
+      g.lineStyle(2, 0xffb020, 0.25);
+      g.strokeRect(this.x, this.y, this.w, this.h);
+      return;
+    }
+    // A solid amber gate with vertical bars.
+    g.fillStyle(0x2a2410, 1);
+    g.fillRect(this.x, this.y, this.w, this.h);
+    g.fillStyle(0xffb020, 0.9);
+    const bars = Math.max(2, Math.round(this.w / 12));
+    for (let i = 0; i < bars; i++) {
+      const bx = this.x + 3 + (i * (this.w - 6)) / (bars - 1 || 1);
+      g.fillRect(bx - 1.5, this.y + 2, 3, this.h - 4);
+    }
+    g.lineStyle(2, 0xffb020, 1);
+    g.strokeRect(this.x, this.y, this.w, this.h);
+  }
+
   private vanishVisible(): boolean {
     const cycle = this.onTime + this.offTime;
     const p = ((this.t + this.phase) % cycle + cycle) % cycle;
@@ -182,6 +247,11 @@ export class DynamicObject {
     // Nothing to draw when a vanish/breakable is currently gone.
     if (this.type === 'vanish' && !this.vanishVisible()) return;
     if (this.type === 'breakable' && this.broken) return;
+
+    if (this.type === 'door') {
+      this.drawDoor(g);
+      return;
+    }
 
     const fill = this.platformFill();
     const top = this.platformTop();

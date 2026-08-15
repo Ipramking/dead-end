@@ -50,6 +50,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private idleTime = 0;
   private idleAsked = false;
   private gravityCooldown = 0;
+  private teleCooldown = 0;
   private platesFired = new Set<number>();
 
   // Reversed-controls consequence state (temporary + telegraphed).
@@ -144,6 +145,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       this.togglePause();
     }
     this.gravityCooldown = Math.max(0, this.gravityCooldown - delta / 1000);
+    this.teleCooldown = Math.max(0, this.teleCooldown - delta / 1000);
     if (this.paused || this.dying || this.completing || this.questioning) return;
 
     // Fixed-step physics — advance platforms first so the player rides them.
@@ -156,6 +158,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.checkGravityPads();
     this.checkPlates();
     this.checkIdle(delta / 1000);
+    if (this.level.handleSwitches(this.player.body)) bus.emit('switch');
+    this.checkTeleporters();
 
     // Resolve outcomes after the step.
     const hazard = this.level.hazardHit(this.player.body);
@@ -198,6 +202,18 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       this.idleAsked = true;
       this.tryAsk('idle');
     }
+  }
+
+  private checkTeleporters(): void {
+    if (this.teleCooldown > 0) return;
+    const t = this.level.teleporterAt(this.player.body);
+    if (!t) return;
+    this.teleCooldown = 0.7; // avoid instant bounce-back
+    this.player.body.setCenter(t.toX * TILE + TILE / 2, t.toY * TILE + TILE / 2);
+    this.player.body.vel.x = 0;
+    this.player.body.vel.y = 0;
+    this.cameras.main.flash(200, 53, 224, 224);
+    bus.emit('teleport');
   }
 
   // ── death ─────────────────────────────────────────────────
