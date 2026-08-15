@@ -4,6 +4,7 @@ import { Level } from './Level';
 import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
 import { LEVEL_04 } from './levels/level04';
+import { biomeFor } from './biomes';
 
 describe('checkpoints — where you land when you run out of hearts', () => {
   const lm = new LevelManager();
@@ -54,5 +55,12 @@ describe('switches, doors, teleporters', () => {
     expect(lvl.switches.length).toBe(1);
     expect(lvl.teleporters.length).toBe(1);
     expect(lvl.teleporters[0].toX).toBe(35);
+  });
+});
+
+describe('biomes registry', () => {
+  it('falls back to biome 1 for any unknown world (single visual identity)', () => {
+    expect(biomeFor(1).name).toBe('The Quiet Garden');
+    expect(biomeFor(99).name).toBe('The Quiet Garden');
   });
 });

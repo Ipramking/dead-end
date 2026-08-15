@@ -15,6 +15,10 @@ import { MenuScene } from './scenes/MenuScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { GameScene } from './scenes/GameScene';
 import { VictoryScene } from './scenes/VictoryScene';
+// Add-on systems that self-initialise via the event bus / scene seams.
+import './systems/AudioSystem';
+import './ui/TouchControls';
+import './fx/DeathFx';
 
 // Create the persistent game brain up front (loads save + Baby scripts).
 getGame();
