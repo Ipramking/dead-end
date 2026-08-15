@@ -44,10 +44,13 @@ export class GameManager {
   /** Snapshot of firstRun *at boot* — the intro/NG+ decisions read this,
    *  not the live flag (which flips the moment we start). */
   readonly wasFirstRun: boolean;
+  /** How many times the game was finished before this boot (NG+ memory). */
+  readonly completions: number;
 
   constructor() {
     this.save = new SaveSystem();
     this.wasFirstRun = !this.save.get().firstRunDone;
+    this.completions = this.save.getCompletions();
     this.memory = new MemorySystem(this.save);
     this.health = new HealthSystem(this.save);
     this.behaviour = new BehaviourSystem(this.save);
@@ -138,6 +141,14 @@ export class GameManager {
     this.events.fire('on_level_complete');
     const next = this.save.get().currentLevel + 1;
     this.save.update({ currentLevel: next });
+  }
+
+  /** The final twist (spec §45): record the win in the surviving meta key,
+   *  then wipe all progression. New Game+ will quietly remember. */
+  finishGame(): void {
+    this.events.fire('on_finish');
+    this.save.recordCompletion();
+    this.save.wipe();
   }
 }
 

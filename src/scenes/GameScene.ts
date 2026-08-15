@@ -283,8 +283,18 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     const game = getGame();
     const levelNum = game.save.get().currentLevel;
 
-    game.completeLevel(); // fires on_level_complete, advances currentLevel
     bus.emit('portal', { level: levelNum });
+
+    // Final level → the genuine ending (no more trolling), not another level.
+    if (this.levels.isLast(levelNum)) {
+      game.events.fire('on_level_complete');
+      bus.emit('level:complete', { level: levelNum });
+      this.cameras.main.fadeOut(1000, 9, 10, 15);
+      this.time.delayedCall(1050, () => this.scene.start('Victory'));
+      return;
+    }
+
+    game.completeLevel(); // fires on_level_complete, advances currentLevel
     bus.emit('level:complete', { level: levelNum });
 
     const { width, height } = this.scale;

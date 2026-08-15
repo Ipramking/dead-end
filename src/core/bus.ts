@@ -21,7 +21,8 @@ export type GameEventName =
   | 'heal'
   | 'gravity:flip'
   | 'switch'
-  | 'teleport';
+  | 'teleport'
+  | 'victory';
 
 export interface GameEventPayload {
   [key: string]: unknown;

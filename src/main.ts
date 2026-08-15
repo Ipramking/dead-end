@@ -14,6 +14,7 @@ import { IntroScene } from './scenes/IntroScene';
 import { MenuScene } from './scenes/MenuScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { GameScene } from './scenes/GameScene';
+import { VictoryScene } from './scenes/VictoryScene';
 
 // Create the persistent game brain up front (loads save + Baby scripts).
 getGame();
@@ -36,5 +37,5 @@ new Phaser.Game({
     roundPixels: false,
   },
   // We run our OWN physics — Phaser's physics engines stay off.
-  scene: [BootScene, IntroScene, MenuScene, LoadingScene, GameScene],
+  scene: [BootScene, IntroScene, MenuScene, LoadingScene, GameScene, VictoryScene],
 });

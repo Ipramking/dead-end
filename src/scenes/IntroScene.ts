@@ -10,6 +10,8 @@ import { COLOR, FONT, hex } from '../core/theme';
 import { getGame } from '../core/GameManager';
 
 const LINES = ['WELCOME.', 'Before we begin...', 'You should probably be patient.', 'Good luck.'];
+// New Game+ — the game "remembers" you beat it, even after the wipe (§22).
+const NG_LINES = ['Welcome back.', 'You again.', 'You know how this goes now.', "...don't you?"];
 
 export class IntroScene extends Phaser.Scene {
   constructor() {
@@ -38,10 +40,13 @@ export class IntroScene extends Phaser.Scene {
       .setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: skipHint, alpha: 1, delay: 1200, duration: 800 });
 
+    // On a second run the game greets you differently — it remembers.
+    const lines = getGame().completions > 0 ? NG_LINES : LINES;
+
     let i = 0;
     const showNext = () => {
-      if (i >= LINES.length) return this.finish();
-      line.setText(LINES[i]).setAlpha(0);
+      if (i >= lines.length) return this.finish();
+      line.setText(lines[i]).setAlpha(0);
       this.tweens.add({
         targets: line,
         alpha: 1,
