@@ -152,6 +152,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.world.run(delta / 1000, (dt) => {
       this.level.updateDynamics(dt);
       this.player.fixedUpdate(dt);
+      // Learn how they play: moving vs standing still (spec §40).
+      getGame().behaviour.sample(dt, Math.abs(this.player.body.vel.x) > 6);
     });
 
     // Environmental triggers (checked before hazards so a pad can save you).

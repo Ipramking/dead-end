@@ -9,6 +9,7 @@ import { BabyRuntime } from '../baby/runtime';
 import { SaveSystem } from '../systems/SaveSystem';
 import { MemorySystem } from '../systems/MemorySystem';
 import { HealthSystem } from '../systems/HealthSystem';
+import { BehaviourSystem } from '../systems/BehaviourSystem';
 import { EventManager } from '../scripting/EventManager';
 import { buildHostFunctions } from '../scripting/hostFunctions';
 import { QuestionSystem } from '../systems/QuestionSystem';
@@ -24,6 +25,7 @@ export class GameManager {
   readonly save: SaveSystem;
   readonly memory: MemorySystem;
   readonly health: HealthSystem;
+  readonly behaviour: BehaviourSystem;
   readonly baby: BabyRuntime;
   readonly events: EventManager;
   readonly questions = new QuestionSystem();
@@ -48,6 +50,7 @@ export class GameManager {
     this.wasFirstRun = !this.save.get().firstRunDone;
     this.memory = new MemorySystem(this.save);
     this.health = new HealthSystem(this.save);
+    this.behaviour = new BehaviourSystem(this.save);
 
     // The Baby brain. `show` (debug) and dialogue both surface here.
     this.baby = new BabyRuntime((line) => console.log('%c[baby]', 'color:#7c6cff', line));
@@ -61,6 +64,7 @@ export class GameManager {
     const host = buildHostFunctions({
       memory: this.memory,
       health: this.health,
+      behaviour: this.behaviour,
       say: (text) => this.say(text),
       currentLevel: () => this.save.get().currentLevel,
       isFirstRun: () => this.wasFirstRun,
