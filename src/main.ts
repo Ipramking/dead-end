@@ -19,6 +19,8 @@ import { VictoryScene } from './scenes/VictoryScene';
 import './systems/AudioSystem';
 import './ui/TouchControls';
 import './fx/DeathFx';
+import './fx/BackgroundFx';
+import './fx/CharacterSkin';
 
 // Create the persistent game brain up front (loads save + Baby scripts).
 getGame();
