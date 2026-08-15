@@ -4,19 +4,22 @@
 // Biomes recolour the *environment* layer only (see game/Level).
 // ─────────────────────────────────────────────────────────────
 
-/** Numeric colours for Phaser (0xRRGGBB). */
+/** Numeric colours for Phaser (0xRRGGBB). From the official design sheet
+ *  (§9 palette): dark industrial base + high-contrast neon accents. This is
+ *  the ONE visual identity — no per-biome palettes. */
 export const COLOR = {
-  bg: 0x090a0f,
-  bgDeep: 0x11131a,
-  surface: 0x181b24,
-  surfaceElevated: 0x20242f,
-  text: 0xf4f4f5,
-  text2: 0xa6a9b4,
-  textMuted: 0x686c78,
-  danger: 0xff3b4a,
-  warning: 0xffb020,
-  success: 0x53e38c,
-  interactive: 0x7c6cff,
+  bg: 0x0b0d11,
+  bgDeep: 0x151822,
+  surface: 0x1f2430,
+  surfaceElevated: 0x2b2f3e,
+  text: 0xffffff,
+  text2: 0xa6a9a6,
+  textMuted: 0x6b6f7a,
+  danger: 0xff3b3b,
+  warning: 0xffa800,
+  success: 0x00e676,
+  interactive: 0x00d1ff,
+  accent: 0x98ccff,
 } as const;
 
 /** CSS string versions of the same palette (for DOM/HTML overlays). */
