@@ -14,6 +14,8 @@ import type { PhysicsBody } from '../physics/PhysicsBody';
 import type { SolidGrid } from '../physics/PhysicsWorld';
 import { biomeFor, type Biome } from './biomes';
 import { DynamicObject, type SwitchSpec, type TeleporterSpec } from './dynamics';
+import { Hazard, type HazardSpec } from './hazards';
+import type { DeathCause } from '../core/types';
 
 interface Pt { x: number; y: number; }
 
@@ -25,7 +27,8 @@ export class Level implements SolidGrid {
   readonly portal: Pt = { x: 0, y: 0 };
 
   private solid: boolean[][] = [];
-  private spikes: Pt[] = [];
+  /** Deceptive hazards (spikes/blades/zones) — the antagonist (§3, §5). */
+  readonly hazards: Hazard[] = [];
   /** Pressure plates ('T') — stepping one can trigger a question. */
   readonly plates: Pt[] = [];
   /** Gravity pads ('G') — stepping one flips gravity. */
@@ -38,7 +41,6 @@ export class Level implements SolidGrid {
   readonly teleporters: TeleporterSpec[] = [];
   private switchGfx?: Phaser.GameObjects.Graphics;
   private portalView?: Phaser.GameObjects.Container;
-  private spikeGfx?: Phaser.GameObjects.Graphics;
 
   constructor(readonly data: LevelData) {
     this.rows = data.grid.length;
@@ -55,6 +57,32 @@ export class Level implements SolidGrid {
       if (!(s.channel in this.channels)) this.channels[s.channel] = false;
     }
     for (const t of data.teleporters ?? []) this.teleporters.push(t);
+    for (const spec of data.hazards ?? []) {
+      const h = new Hazard(spec);
+      h.bindChannels(this.channels);
+      this.hazards.push(h);
+    }
+  }
+
+  /** Advance hazards (blade movement, arming, retracting) one fixed step. */
+  updateHazards(dt: number, body: PhysicsBody): void {
+    for (const h of this.hazards) h.update(dt, body);
+  }
+
+  /** Remove every hazard — the "make it easier" reward. */
+  clearHazards(): void {
+    for (const h of this.hazards) h.gfx?.destroy();
+    this.hazards.length = 0;
+  }
+
+  /** Drop new hazards onto the world — the "you asked for this" punishment. */
+  addHazards(specs: HazardSpec[], scene: Phaser.Scene): void {
+    for (const spec of specs) {
+      const h = new Hazard(spec);
+      h.bindChannels(this.channels);
+      h.draw(scene, this.biome.spike);
+      this.hazards.push(h);
+    }
   }
 
   // ── switches / channels (spec §6) ─────────────────────────
@@ -113,7 +141,7 @@ export class Level implements SolidGrid {
       for (let x = 0; x < this.cols; x++) {
         const ch = row[x] ?? '.';
         this.solid[y][x] = ch === '#';
-        if (ch === '^') this.spikes.push({ x, y });
+        if (ch === '^') this.hazards.push(new Hazard({ kind: 'spike', x, y, w: 1, h: 1, killInset: 5 }));
         if (ch === 'T') this.plates.push({ x, y });
         if (ch === 'G') this.gravityPads.push({ x, y });
         if (ch === 'P') { this.spawn.x = x * TILE + TILE / 2; this.spawn.y = y * TILE + TILE / 2; }
@@ -134,21 +162,12 @@ export class Level implements SolidGrid {
   get voidY(): number { return this.pixelHeight + TILE * 2; }
 
   // ── queries the scene runs each step ──────────────────────
-  /** 'spike' if overlapping a spike, 'void' if fallen out, else null.
-   *  Under flipped gravity you can also "fall" off the TOP of the world. */
-  hazardHit(body: PhysicsBody): 'spike' | 'void' | null {
+  /** The death cause if the body is killed right now, else null. Checks the
+   *  void (top/bottom) then every hazard's live lethality (§3, §5). */
+  hazardHit(body: PhysicsBody): DeathCause | null {
     if (body.top > this.voidY || body.bottom < -TILE * 3) return 'void';
-    // Shrink the spike hitbox so grazing the base isn't an instant kill (fair, §41).
-    const pad = 6;
-    for (const s of this.spikes) {
-      const sx = s.x * TILE + pad;
-      const sy = s.y * TILE + TILE * 0.4;
-      const sw = TILE - pad * 2;
-      const sh = TILE * 0.6;
-      if (
-        body.right > sx && body.left < sx + sw &&
-        body.bottom > sy && body.top < sy + sh
-      ) return 'spike';
+    for (const h of this.hazards) {
+      if (h.hits(body)) return h.cause();
     }
     return null;
   }
@@ -183,8 +202,7 @@ export class Level implements SolidGrid {
     this.drawTeleporters(scene);
     this.switchGfx = scene.add.graphics().setDepth(3);
     this.redrawSwitches();
-    this.spikeGfx = scene.add.graphics().setDepth(3);
-    this.redrawSpikes();
+    for (const h of this.hazards) h.draw(scene, this.biome.spike);
     this.portalView = this.drawPortal(scene);
   }
 
@@ -249,19 +267,6 @@ export class Level implements SolidGrid {
     }
   }
 
-  // ── live mutation (question consequences, spec §7, §11) ───
-  /** Remove every hazard — a "make it easier" reward. */
-  clearSpikes(): void {
-    this.spikes = [];
-    this.redrawSpikes();
-  }
-
-  /** Drop new spikes onto the world — a "you asked for this" punishment. */
-  addSpikes(pts: Pt[]): void {
-    for (const p of pts) if (!this.spikes.some((s) => s.x === p.x && s.y === p.y)) this.spikes.push(p);
-    this.redrawSpikes();
-  }
-
   setPortalVisible(on: boolean): void {
     this.portalView?.setVisible(on);
   }
@@ -293,23 +298,6 @@ export class Level implements SolidGrid {
     }
   }
 
-  private redrawSpikes(): void {
-    const g = this.spikeGfx;
-    if (!g) return;
-    g.clear();
-    g.fillStyle(this.biome.spike, 1);
-    for (const s of this.spikes) {
-      const px = s.x * TILE;
-      const py = s.y * TILE;
-      // Three little sharp teeth so the danger reads clearly.
-      const w = TILE / 3;
-      for (let i = 0; i < 3; i++) {
-        const bx = px + i * w;
-        g.fillTriangle(bx, py + TILE, bx + w / 2, py + TILE * 0.35, bx + w, py + TILE);
-      }
-    }
-  }
-
   private drawPortal(scene: Phaser.Scene): Phaser.GameObjects.Container {
     const c = scene.add.container(this.portal.x, this.portal.y);
     c.setDepth(4);
@@ -326,6 +314,7 @@ export class Level implements SolidGrid {
   /** Animate the portal pulse + dynamic platforms (called each render frame). */
   update(tMs: number): void {
     for (const d of this.dynamics) d.syncView();
+    for (const h of this.hazards) h.syncView();
     this.redrawSwitches();
     if (!this.portalView) return;
     const p = 0.5 + 0.5 * Math.sin(tMs / 320);
