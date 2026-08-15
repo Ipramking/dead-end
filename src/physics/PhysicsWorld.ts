@@ -15,6 +15,7 @@
 import { PHYSICS, TILE } from '../core/constants';
 import { vec, type Vec2 } from './vec';
 import type { PhysicsBody } from './PhysicsBody';
+import type { DynamicObject } from '../game/dynamics';
 
 /** The collidable geometry a level exposes to the world. */
 export interface SolidGrid {
@@ -24,7 +25,11 @@ export interface SolidGrid {
 
 export class PhysicsWorld {
   gravity: Vec2 = vec(0, PHYSICS.gravity);
+  /** Moving/toggling solids resolved in addition to the tile grid. */
+  dynamics: DynamicObject[] = [];
   private accumulator = 0;
+  /** The dynamic platform the body currently rides (for carrying). */
+  private riding: DynamicObject | null = null;
 
   constructor(public grid: SolidGrid) {}
 
@@ -43,11 +48,46 @@ export class PhysicsWorld {
   }
 
   /** Integrate + collide a single body for one fixed step.
-   *  The caller sets vel.x (movement) and vel.y jumps BEFORE calling. */
+   *  The caller sets vel.x (movement) and vel.y jumps BEFORE calling.
+   *  Dynamic platforms must already have been updated this step. */
   step(body: PhysicsBody, dt: number): void {
+    // Carry the body along with the platform it was riding last step.
+    if (this.riding && this.riding.isSolidNow()) {
+      body.pos.x += this.riding.dx;
+      body.pos.y += this.riding.dy;
+    }
+    this.riding = null;
+
     this.applyGravity(body, dt);
     this.moveXAndCollide(body, body.vel.x * dt);
+    this.resolveDynamics(body, 'x', body.vel.x * dt);
     this.moveYAndCollide(body, body.vel.y * dt);
+    this.resolveDynamics(body, 'y', body.vel.y * dt);
+  }
+
+  /** Resolve the body against solid dynamic platforms along one axis. */
+  private resolveDynamics(body: PhysicsBody, axis: 'x' | 'y', delta: number): void {
+    if (delta === 0 || this.dynamics.length === 0) return;
+    const gravityPullsDown = this.gravity.y >= 0;
+
+    for (const d of this.dynamics) {
+      if (!d.isSolidNow()) continue;
+      if (!(body.right > d.left && body.left < d.right && body.bottom > d.top && body.top < d.bottom)) {
+        continue;
+      }
+      if (axis === 'x') {
+        if (delta > 0) { body.pos.x = d.left - body.width; body.vel.x = 0; body.againstRight = true; }
+        else { body.pos.x = d.right; body.vel.x = 0; body.againstLeft = true; }
+      } else if (delta > 0) {
+        body.pos.y = d.top - body.height; body.vel.y = 0;
+        if (gravityPullsDown) { body.onGround = true; this.riding = d; d.notifyStanding(); }
+        else body.againstCeiling = true;
+      } else {
+        body.pos.y = d.bottom; body.vel.y = 0;
+        if (gravityPullsDown) body.againstCeiling = true;
+        else { body.onGround = true; this.riding = d; d.notifyStanding(); }
+      }
+    }
   }
 
   private applyGravity(body: PhysicsBody, dt: number): void {

@@ -13,6 +13,7 @@ import type { LevelData } from '../core/types';
 import type { PhysicsBody } from '../physics/PhysicsBody';
 import type { SolidGrid } from '../physics/PhysicsWorld';
 import { biomeFor, type Biome } from './biomes';
+import { DynamicObject } from './dynamics';
 
 interface Pt { x: number; y: number; }
 
@@ -29,6 +30,8 @@ export class Level implements SolidGrid {
   readonly plates: Pt[] = [];
   /** Gravity pads ('G') — stepping one flips gravity. */
   readonly gravityPads: Pt[] = [];
+  /** Moving / fake / vanishing / breakable platforms (§6–7). */
+  readonly dynamics: DynamicObject[] = [];
   private portalView?: Phaser.GameObjects.Container;
   private spikeGfx?: Phaser.GameObjects.Graphics;
 
@@ -37,6 +40,12 @@ export class Level implements SolidGrid {
     this.cols = Math.max(...data.grid.map((r) => r.length));
     this.biome = biomeFor(data.world);
     this.parse();
+    for (const spec of data.dynamics ?? []) this.dynamics.push(new DynamicObject(spec));
+  }
+
+  /** Advance moving/toggling platforms one fixed step (called by the scene). */
+  updateDynamics(dt: number): void {
+    for (const d of this.dynamics) d.update(dt);
   }
 
   private parse(): void {
@@ -112,6 +121,7 @@ export class Level implements SolidGrid {
   build(scene: Phaser.Scene): void {
     this.drawSolids(scene);
     this.drawTriggers(scene);
+    for (const d of this.dynamics) d.draw(scene, this.biome);
     this.spikeGfx = scene.add.graphics().setDepth(3);
     this.redrawSpikes();
     this.portalView = this.drawPortal(scene);
@@ -221,8 +231,9 @@ export class Level implements SolidGrid {
     return c;
   }
 
-  /** Animate the portal pulse (called each render frame). */
+  /** Animate the portal pulse + dynamic platforms (called each render frame). */
   update(tMs: number): void {
+    for (const d of this.dynamics) d.syncView();
     if (!this.portalView) return;
     const p = 0.5 + 0.5 * Math.sin(tMs / 320);
     const glow = this.portalView.getData('glow') as Phaser.GameObjects.Ellipse;
