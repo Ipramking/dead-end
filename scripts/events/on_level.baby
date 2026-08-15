@@ -1,0 +1,35 @@
+~ =====================================================
+~  LEVEL EVENTS  —  start / completion / out-of-hearts.
+~  All gated by AWARENESS. Before level 30 the game says
+~  nothing at all. At level 30 it wakes, once, memorably.
+~ =====================================================
+
+spell on_level_start() {
+  when awake() {
+    ~ The awakening: guaranteed, exactly once, the first awake level.
+    when recall("woke") == 0 {
+      remember("woke", 1)
+      say("...oh. You're still here.")
+    }
+    otherwise {
+      ~ Afterwards, only an occasional greeting.
+      when speaking() {
+        when deaths_here() == 0 {
+          say("Let's see how you do.")
+        }
+      }
+    }
+  }
+}
+
+spell on_level_complete() {
+  when speaking() {
+    say("You made it. This time.")
+  }
+}
+
+spell on_out_of_hearts() {
+  when speaking() {
+    say("All the way back.")
+  }
+}

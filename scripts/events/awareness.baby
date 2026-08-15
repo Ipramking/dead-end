@@ -1,0 +1,37 @@
+~ =====================================================
+~  AWARENESS  —  the game's slow awakening.
+~  For the first 29 levels DEAD END pretends to be a
+~  normal (if brutal) platformer: no questions, no voice.
+~  From level 30 it "wakes up" and starts interacting,
+~  rarely at first, then more and more as you go deeper.
+~  Every talking/asking hook checks these two spells.
+~ =====================================================
+
+~ Has the game woken up yet?
+spell awake() {
+  give level() >= 30
+}
+
+~ How present the game is right now: 0..85 (a percent).
+~ 0 before level 30, then a gentle ramp that caps out so it
+~ never becomes constant noise.
+spell intensity() {
+  make lvl be level()
+  when lvl < 30 {
+    give 0
+  }
+  make pct be (lvl - 30) * 2 + 5
+  when pct > 85 {
+    make pct be 85
+  }
+  give pct
+}
+
+~ Should the game interact this moment? Awake AND a roll against
+~ its current intensity. Used by every voice/question hook.
+spell speaking() {
+  when awake() {
+    give chance(intensity())
+  }
+  give no
+}

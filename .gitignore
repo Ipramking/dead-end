@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+
+# dev verification artifacts (scripts are kept, generated output is not)
+verify/*.png
+verify/dev.log
+verify/__pycache__/
+
+.DS_Store
+.vscode/
+.idea/

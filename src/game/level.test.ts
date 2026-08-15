@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { LevelManager } from './LevelManager';
+import { Level } from './Level';
+import { LEVEL_01 } from './levels/level01';
+import { LEVEL_02 } from './levels/level02';
+
+describe('checkpoints — where you land when you run out of hearts', () => {
+  const lm = new LevelManager();
+
+  it('levels below 10 fall back to level 1', () => {
+    expect(lm.checkpointFor(1)).toBe(1);
+    expect(lm.checkpointFor(5)).toBe(1);
+    expect(lm.checkpointFor(9)).toBe(1);
+  });
+
+  it('otherwise falls back to the nearest lower multiple of 10', () => {
+    expect(lm.checkpointFor(10)).toBe(10);
+    expect(lm.checkpointFor(17)).toBe(10);
+    expect(lm.checkpointFor(20)).toBe(20);
+    expect(lm.checkpointFor(38)).toBe(30);
+    expect(lm.checkpointFor(101)).toBe(100);
+  });
+});
+
+describe('level parsing — trigger tiles', () => {
+  it('level 01 is interaction-free (no plates before level 30)', () => {
+    const lvl = new Level(LEVEL_01);
+    expect(lvl.plates.length).toBe(0);
+  });
+
+  it('level 02 exposes two gravity pads (a flip puzzle)', () => {
+    const lvl = new Level(LEVEL_02);
+    expect(lvl.gravityPads.length).toBe(2);
+    expect(lvl.plates.length).toBe(0);
+  });
+});

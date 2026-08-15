@@ -1,0 +1,136 @@
+// ─────────────────────────────────────────────────────────────
+// GAME MANAGER  (spec §37)
+// The spine. Owns the persistent systems and the Baby brain, wires the
+// host-function seam, loads the script library, and exposes a single
+// object the scenes talk to. One instance for the whole app.
+// ─────────────────────────────────────────────────────────────
+
+import { BabyRuntime } from '../baby/runtime';
+import { SaveSystem } from '../systems/SaveSystem';
+import { MemorySystem } from '../systems/MemorySystem';
+import { HealthSystem } from '../systems/HealthSystem';
+import { EventManager } from '../scripting/EventManager';
+import { buildHostFunctions } from '../scripting/hostFunctions';
+import { QuestionSystem } from '../systems/QuestionSystem';
+import type { GameplayHooks } from '../scripting/GameplayHooks';
+import { SCRIPT_LIBRARY } from '../../scripts';
+import type { DeathCause } from './types';
+
+type SayListener = (text: string) => void;
+
+export class GameManager {
+  readonly save: SaveSystem;
+  readonly memory: MemorySystem;
+  readonly health: HealthSystem;
+  readonly baby: BabyRuntime;
+  readonly events: EventManager;
+  readonly questions = new QuestionSystem();
+
+  /** The live level's consequence surface (set by the active GameScene). */
+  private gameplay: GameplayHooks | null = null;
+
+  private sayListeners = new Set<SayListener>();
+  /** Snapshot of firstRun *at boot* — the intro/NG+ decisions read this,
+   *  not the live flag (which flips the moment we start). */
+  readonly wasFirstRun: boolean;
+
+  constructor() {
+    this.save = new SaveSystem();
+    this.wasFirstRun = !this.save.get().firstRunDone;
+    this.memory = new MemorySystem(this.save);
+    this.health = new HealthSystem(this.save);
+
+    // The Baby brain. `show` (debug) and dialogue both surface here.
+    this.baby = new BabyRuntime((line) => console.log('%c[baby]', 'color:#7c6cff', line));
+    this.events = new EventManager(this.baby);
+
+    this.bindHostFunctions();
+    this.loadScripts();
+  }
+
+  private bindHostFunctions(): void {
+    const host = buildHostFunctions({
+      memory: this.memory,
+      health: this.health,
+      say: (text) => this.say(text),
+      currentLevel: () => this.save.get().currentLevel,
+      isFirstRun: () => this.wasFirstRun,
+      enqueueQuestion: (id, text, options) => this.questions.enqueue(id, text, options),
+      gameplay: () => this.gameplay,
+    });
+    this.baby.bindAll(host);
+  }
+
+  /** Compile + run every script so its hook-spells become callable. */
+  private loadScripts(): void {
+    for (const [name, source] of Object.entries(SCRIPT_LIBRARY)) {
+      try {
+        this.baby.run(name, source);
+      } catch (err) {
+        console.error(`[baby] failed to load script '${name}':`, err);
+      }
+    }
+  }
+
+  // ── dialogue channel (say → UI + console) ─────────────────
+  onSay(fn: SayListener): () => void {
+    this.sayListeners.add(fn);
+    return () => this.sayListeners.delete(fn);
+  }
+
+  private say(text: string): void {
+    console.log('%c“' + text + '”', 'color:#a6a9b4;font-style:italic');
+    for (const fn of this.sayListeners) fn(text);
+  }
+
+  // ── convenience wiring the scenes use ─────────────────────
+
+  /** The active GameScene registers/clears its consequence surface. */
+  setGameplay(hooks: GameplayHooks | null): void {
+    this.gameplay = hooks;
+  }
+
+  /** Route a chosen answer into the brain, where consequences fire.
+   *  The choice is also remembered (spec §5) for future manipulation. */
+  answerQuestion(id: string, choice: number): void {
+    this.memory.set(`answered:${id}`, choice);
+    this.events.fire('on_answer', id, choice);
+  }
+
+  /** Mark the first-run warning as seen. */
+  completeFirstRun(): void {
+    this.save.update({ firstRunDone: true });
+  }
+
+  /** Called by GameScene when a level begins. */
+  startLevel(level: number): void {
+    this.save.update({ currentLevel: level });
+    this.health.enterLevel(level);
+    this.memory.increment('attempts');
+    this.events.fire('on_level_start');
+  }
+
+  /** Called by GameScene when the player dies. */
+  registerDeath(cause: DeathCause): void {
+    const level = this.save.get().currentLevel;
+    this.save.mutate((d) => { d.deaths += 1; });
+    this.memory.increment('deaths');
+    this.memory.increment(`deaths@${level}`);
+    this.memory.set('last_death_cause', cause);
+    this.events.fire('on_death', cause);
+  }
+
+  /** Called by GameScene when the portal is reached. */
+  completeLevel(): void {
+    this.events.fire('on_level_complete');
+    const next = this.save.get().currentLevel + 1;
+    this.save.update({ currentLevel: next });
+  }
+}
+
+// App-wide singleton, created once in main.ts.
+let instance: GameManager | null = null;
+export function getGame(): GameManager {
+  if (!instance) instance = new GameManager();
+  return instance;
+}

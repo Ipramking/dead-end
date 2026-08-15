@@ -1,0 +1,108 @@
+// ─────────────────────────────────────────────────────────────
+// DEATH OVERLAY  (spec §30, §31)
+// Death is part of the personality — never a flat "YOU DIED" every
+// time. The message varies with how much you've died and how. Buttons
+// RETRY / QUIT. Any line the Baby brain said (via on_death) is shown
+// beneath, italic, like the game muttering at you.
+// ─────────────────────────────────────────────────────────────
+
+import Phaser from 'phaser';
+import { COLOR, FONT, hex } from '../core/theme';
+import type { DeathCause } from '../core/types';
+import { makeButton, veil } from './uiKit';
+
+const FIRST = ['THAT WAS UNFORTUNATE.'];
+const EARLY = ['YOU DIED.', 'NOPE.', 'DEAD.', 'THAT WAS UNFORTUNATE.'];
+const MANY = ["YOU REALLY THOUGHT THAT WOULD WORK?", 'I WARNED YOU.', 'STILL HERE, THEN.'];
+
+function pick<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function messageFor(deaths: number, cause: DeathCause): string {
+  if (cause === 'void') return deaths <= 1 ? 'DOWN YOU GO.' : 'INTO THE DARK. AGAIN.';
+  if (deaths <= 1) return pick(FIRST);
+  if (deaths >= 8) return pick(MANY);
+  return pick(EARLY);
+}
+
+export interface DeathOptions {
+  cause: DeathCause;
+  deaths: number;
+  sayLine?: string;
+  /** True when this death spent the last heart → bounce to checkpoint. */
+  outOfHearts?: boolean;
+  /** The checkpoint level the player returns to when out of hearts. */
+  checkpointLevel?: number;
+  onRetry: () => void;
+  onQuit: () => void;
+}
+
+export class DeathOverlay {
+  private group: Phaser.GameObjects.GameObject[] = [];
+
+  constructor(private scene: Phaser.Scene) {}
+
+  show(opts: DeathOptions): void {
+    const { width, height } = this.scene.scale;
+    const v = veil(this.scene, 0.8);
+
+    const titleText = opts.outOfHearts ? 'OUT OF HEARTS.' : messageFor(opts.deaths, opts.cause);
+    const title = this.scene.add
+      .text(width / 2, height / 2 - 70, titleText, {
+        fontFamily: FONT.display,
+        fontSize: '46px',
+        color: hex(COLOR.danger),
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1001)
+      .setLetterSpacing(4);
+
+    // Entrance: snap in with a tiny overshoot + screen kick handled by scene.
+    title.setScale(0.85);
+    this.scene.tweens.add({ targets: title, scale: 1, duration: 220, ease: 'Back.out' });
+
+    this.group.push(v, title);
+
+    // Sub-line: the game's muttered comment, or where you're being sent.
+    const sub = opts.outOfHearts
+      ? `Back to checkpoint — level ${String(opts.checkpointLevel ?? 1).padStart(3, '0')}.`
+      : opts.sayLine
+        ? `“${opts.sayLine}”`
+        : undefined;
+    if (sub) {
+      const line = this.scene.add
+        .text(width / 2, height / 2 - 22, sub, {
+          fontFamily: FONT.body,
+          fontSize: '18px',
+          color: hex(COLOR.text2),
+          fontStyle: 'italic',
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(1001)
+        .setAlpha(0);
+      this.scene.tweens.add({ targets: line, alpha: 1, delay: 260, duration: 320 });
+      this.group.push(line);
+    }
+
+    const retryLabel = opts.outOfHearts ? 'CONTINUE' : 'RETRY';
+    const retry = makeButton(this.scene, width / 2, height / 2 + 48, retryLabel, () => {
+      this.hide();
+      opts.onRetry();
+    }, { emphasis: true });
+    const quit = makeButton(this.scene, width / 2, height / 2 + 104, 'QUIT', () => {
+      this.hide();
+      opts.onQuit();
+    });
+    retry.container.setScrollFactor(0).setDepth(1001);
+    quit.container.setScrollFactor(0).setDepth(1001);
+    this.group.push(retry.container, quit.container);
+  }
+
+  private hide(): void {
+    for (const o of this.group) o.destroy();
+    this.group = [];
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "dead-end",
+  "version": "0.1.0",
+  "description": "DEAD END — a 2D psychological rage-platformer that remembers you. Scripted by Baby.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4",
+    "vite": "^5.4.2",
+    "vitest": "^2.0.5"
+  }
+}
