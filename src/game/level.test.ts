@@ -3,6 +3,7 @@ import { LevelManager } from './LevelManager';
 import { Level } from './Level';
 import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
+import { biomeFor } from './biomes';
 
 describe('checkpoints — where you land when you run out of hearts', () => {
   const lm = new LevelManager();
@@ -32,5 +33,20 @@ describe('level parsing — trigger tiles', () => {
     const lvl = new Level(LEVEL_02);
     expect(lvl.gravityPads.length).toBe(2);
     expect(lvl.plates.length).toBe(0);
+  });
+});
+
+describe('biomes — registries 1 to 5', () => {
+
+  it('registers all 5 worlds correctly', () => {
+    expect(biomeFor(1).name).toBe('The Quiet Garden');
+    expect(biomeFor(2).name).toBe('The Machinery');
+    expect(biomeFor(3).name).toBe('The Inverted City');
+    expect(biomeFor(4).name).toBe('The Forgotten Place');
+    expect(biomeFor(5).name).toBe('The Impossible');
+  });
+
+  it('falls back to biome 1 if the world is unknown', () => {
+    expect(biomeFor(99).name).toBe('The Quiet Garden');
   });
 });
