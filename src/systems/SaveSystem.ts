@@ -9,6 +9,9 @@
 // ─────────────────────────────────────────────────────────────
 
 import { SAVE_KEY, SAVE_VERSION } from '../core/constants';
+
+/** A separate key that outlives the save-wipe — the hidden NG+ memory. */
+const META_KEY = 'dead-end/meta';
 import { maxHealthForLevel } from '../data/health';
 import type { GameSettings, MemoryValue, SaveData } from '../core/types';
 
@@ -109,7 +112,8 @@ export class SaveSystem {
     }
   }
 
-  /** The final twist (spec §45). Wipes ONLY our save key, nothing else. */
+  /** The final twist (spec §45). Wipes ONLY our progression key. The meta
+   *  key (below) deliberately SURVIVES so New Game+ can remember (§22). */
   wipe(): void {
     try {
       localStorage.removeItem(SAVE_KEY);
@@ -118,5 +122,27 @@ export class SaveSystem {
     }
     this.data = freshSave();
     this.flush();
+  }
+
+  // ── meta (survives the wipe — the hidden NG+ memory, spec §22) ──
+  /** How many times the whole game has been completed. */
+  getCompletions(): number {
+    try {
+      const raw = localStorage.getItem(META_KEY);
+      if (!raw) return 0;
+      return Number((JSON.parse(raw) as { completions?: number }).completions) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Record a full completion. This key is never wiped. */
+  recordCompletion(): void {
+    const n = this.getCompletions() + 1;
+    try {
+      localStorage.setItem(META_KEY, JSON.stringify({ completions: n }));
+    } catch {
+      /* ignore */
+    }
   }
 }
