@@ -16,18 +16,24 @@ spell maybe_ask(context) {
     when recall("q_level") != level() {
       when speaking() {
         remember("q_level", level())
-        make pick be random_int(4)
-        when pick == 0 {
-          ask_question("trust", "DO YOU TRUST ME?", "YES", "NO", "ABSOLUTELY NOT")
-        }
-        otherwise when pick == 1 {
-          ask_question("easier", "DO YOU WANT ME TO MAKE THIS EASIER?", "YES", "NO")
-        }
-        otherwise when pick == 2 {
+        ~ The question is chosen to match how YOU play (§6, §40).
+        when is_waiter() {
           ask_question("waiting", "ARE YOU JUST GOING TO STAND THERE?", "NO", "YES")
         }
+        otherwise when is_rusher() {
+          ask_question("patience", "YOU NEVER SLOW DOWN. AFRAID TO STOP?", "NO", "MAYBE")
+        }
         otherwise {
-          ask_question("mercy", "THIS ONE'S GIVING YOU TROUBLE. EASIER?", "YES", "NO")
+          make pick be random_int(3)
+          when pick == 0 {
+            ask_question("trust", "DO YOU TRUST ME?", "YES", "NO", "ABSOLUTELY NOT")
+          }
+          otherwise when pick == 1 {
+            ask_question("easier", "DO YOU WANT ME TO MAKE THIS EASIER?", "YES", "NO")
+          }
+          otherwise {
+            ask_question("mercy", "THIS ONE'S GIVING YOU TROUBLE. EASIER?", "YES", "NO")
+          }
         }
       }
     }
@@ -93,6 +99,17 @@ spell on_answer(id, choice) {
     }
     otherwise {
       say("Respect.")
+    }
+  }
+
+  ~ =========== "afraid to stop?" (for rushers) ===========
+  when id == "patience" {
+    when choice == 0 {
+      say("Prove it.")
+    }
+    otherwise {
+      say("Honest, at least.")
+      full_heal()
     }
   }
 

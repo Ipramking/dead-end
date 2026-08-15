@@ -45,7 +45,18 @@ export interface SaveData {
   attempts: number;
   /** Free-form key/value memory the Baby brain reads & writes (spec §5, §37). */
   memory: Record<string, MemoryValue>;
+  /** Lightweight play-style profile the brain reads (spec §6, §40). */
+  behaviour: BehaviourData;
   settings: GameSettings;
+}
+
+/** Raw counters the BehaviourSystem accumulates; derived metrics live there. */
+export interface BehaviourData {
+  jumps: number;
+  idleMs: number;
+  moveMs: number;
+  levelsCompleted: number;
+  totalLevelMs: number;
 }
 
 export interface GameSettings {

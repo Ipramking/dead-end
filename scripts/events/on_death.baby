@@ -18,6 +18,13 @@ spell on_death(cause) {
     otherwise when here == 10 {
       say("Ten times. In the same spot.")
     }
+    ~ Profile-aware jabs (§40): it noticed how you play.
+    otherwise when is_rusher() {
+      say("Slow. Down.")
+    }
+    otherwise when is_waiter() {
+      say("Waiting won't save you.")
+    }
     otherwise {
       say("Hm.")
     }

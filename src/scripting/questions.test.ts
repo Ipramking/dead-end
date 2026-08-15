@@ -8,6 +8,8 @@ interface Opts {
   level?: number;
   chance?: boolean; // what chance(pct) returns
   pick?: number; // what random_int returns
+  waiter?: boolean;
+  rusher?: boolean;
 }
 
 function makeRuntime(opts: Opts = {}) {
@@ -27,6 +29,10 @@ function makeRuntime(opts: Opts = {}) {
     level: () => Number(mem.get('level') ?? 1),
     chance: () => opts.chance ?? false,
     random_int: () => opts.pick ?? 0,
+    is_waiter: () => opts.waiter ?? false,
+    is_rusher: () => opts.rusher ?? false,
+    is_cautious: () => false,
+    is_jumpy: () => false,
     ask_question: (id, text, ...o) => {
       questionsAsked.push({ id: String(id), text: String(text), options: o.map(String) });
       return null;
@@ -83,6 +89,16 @@ describe('awareness gate — awake from level 30', () => {
     const { rt, questionsAsked } = makeRuntime({ level: 32, chance: false, pick: 0 });
     rt.callHook('maybe_ask', 'explore');
     expect(questionsAsked).toHaveLength(0);
+  });
+
+  it('tailors the question to how you play (§40)', () => {
+    const waiter = makeRuntime({ level: 32, chance: true, waiter: true });
+    waiter.rt.callHook('maybe_ask', 'explore');
+    expect(waiter.questionsAsked[0].id).toBe('waiting');
+
+    const rusher = makeRuntime({ level: 32, chance: true, rusher: true });
+    rusher.rt.callHook('maybe_ask', 'explore');
+    expect(rusher.questionsAsked[0].id).toBe('patience');
   });
 });
 

@@ -11,11 +11,13 @@
 import type { Value } from '../baby/interpreter';
 import type { HealthSystem } from '../systems/HealthSystem';
 import type { MemorySystem } from '../systems/MemorySystem';
+import type { BehaviourSystem } from '../systems/BehaviourSystem';
 import type { GameplayHooks } from './GameplayHooks';
 
 export interface HostContext {
   memory: MemorySystem;
   health: HealthSystem;
+  behaviour: BehaviourSystem;
   /** Where `say(...)` lines go (dialogue channel → UI + console). */
   say: (text: string) => void;
   /** Current level id, so scripts can scope memory per-level. */
@@ -74,6 +76,15 @@ export function buildHostFunctions(
     // chance(pct) → yes with pct% probability. random_int(n) → 0..n-1.
     chance: (pct) => Math.random() * 100 < Number(pct ?? 0),
     random_int: (n) => Math.floor(Math.random() * Math.max(1, Number(n ?? 1))),
+
+    // ── behaviour profile (spec §6, §40) — "the game learns you" ──
+    is_waiter: () => ctx.behaviour.isWaiter,
+    is_cautious: () => ctx.behaviour.isCautious,
+    is_rusher: () => ctx.behaviour.isRusher,
+    is_jumpy: () => ctx.behaviour.isJumpy,
+    idle_ratio: () => Math.round(ctx.behaviour.idleRatio * 100),
+    jumps_per_level: () => Math.round(ctx.behaviour.jumpsPerLevel),
+    avg_time: () => Math.round(ctx.behaviour.avgLevelSeconds),
 
     // ── questions (spec §7) ────────────────────────────────
     // ask_question(id, text, optA, optB[, optC]) — pops a question; the
