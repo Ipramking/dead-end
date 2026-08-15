@@ -62,6 +62,18 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   }
 
   create(): void {
+    // Reset transient scene properties since Phaser reuses the scene instance upon restart/re-entry.
+    this.paused = false;
+    this.dying = false;
+    this.completing = false;
+    this.questioning = false;
+    this.capturingDeathSay = false;
+    this.pendingSay = null;
+    this.idleTime = 0;
+    this.idleAsked = false;
+    this.gravityCooldown = 0;
+    this.platesFired.clear();
+
     const game = getGame();
     const levelNum = game.save.get().currentLevel;
 
@@ -380,6 +392,10 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     g.activeControls = null;
     this.hud?.destroy();
     this.toast?.destroy();
+    this.reverseIndicator?.destroy();
+    this.reverseIndicator = undefined;
+    this.reverseTimer?.remove();
+    this.reverseTimer = undefined;
   }
 
   // ── GameplayHooks: MASSIVE question consequences (spec §11) ──
