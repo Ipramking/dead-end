@@ -3,6 +3,7 @@ import { bus } from '../core/bus';
 import { getGame } from '../core/GameManager';
 import { COLOR } from '../core/theme';
 import { VIEW } from '../core/constants';
+import { planFor } from '../game/levelPlan';
 
 class BackgroundFx {
   private gridSprite: Phaser.GameObjects.TileSprite | null = null;
@@ -10,12 +11,16 @@ class BackgroundFx {
   private midGroundGfx: Phaser.GameObjects.Graphics | null = null;
   private nearGroundGfx: Phaser.GameObjects.Graphics | null = null;
   private neonGfx: Phaser.GameObjects.Graphics | null = null;
+  private hostileOverlay: Phaser.GameObjects.Graphics | null = null;
   private sparkEmitter: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private scene: Phaser.Scene | null = null;
 
+  private difficulty = 1;
+  private special = '';
+
   constructor() {
-    bus.on('level:start', () => {
-      this.initBackground();
+    bus.on('level:start', (data: any) => {
+      this.initBackground(data);
     });
 
     bus.on('gravity:flip', () => {
@@ -37,12 +42,20 @@ class BackgroundFx {
     f.flash(220, (color >> 16) & 255, (color >> 8) & 255, color & 255, true);
   }
 
-  private initBackground() {
+  private initBackground(data?: any) {
     const game = getGame();
     const scene = game.activeScene;
     if (!scene) return;
 
     this.scene = scene;
+
+    // Capture escalating difficulty and special flags
+    const levelNum = data?.level ?? game.save.get().currentLevel;
+    const plan = planFor(levelNum);
+    this.difficulty = data?.difficulty ?? plan.difficulty ?? 1;
+    this.special = data?.special ?? plan.special ?? '';
+
+    const isPeaceful = this.special === 'peaceful';
 
     // Create textures if not present
     this.createGridTexture(scene);
@@ -52,11 +65,31 @@ class BackgroundFx {
     const width = VIEW.width;
     const height = VIEW.height;
 
-    // 1. Solid deep sky backdrop
+    // Clean up old graphics overlays
+    if (this.hostileOverlay) {
+      this.hostileOverlay.destroy();
+      this.hostileOverlay = null;
+    }
+
+    // 1. Sky Backdrop
+    let skyTopColor: number = COLOR.bg;
+    let skyBottomColor: number = COLOR.bgDeep;
+
+    if (isPeaceful) {
+      skyTopColor = 0xb2ebf2; // Soft cyan sky
+      skyBottomColor = 0xfff9c4; // Soothing yellow sunset
+    } else if (this.difficulty >= 8) {
+      skyTopColor = 0x1b0404; // Hostile reactor red
+      skyBottomColor = 0x050101; // Suffocating deep red/black
+    } else if (this.difficulty >= 4) {
+      skyTopColor = 0x0b070f; // Tense dark violet
+      skyBottomColor = 0x140d1c;
+    }
+
     const sky = scene.add.graphics();
     sky.setDepth(-12);
     sky.setScrollFactor(0);
-    sky.fillGradientStyle(COLOR.bg, COLOR.bg, COLOR.bgDeep, COLOR.bgDeep, 1);
+    sky.fillGradientStyle(skyTopColor, skyTopColor, skyBottomColor, skyBottomColor, 1);
     sky.fillRect(0, 0, width, height);
 
     // 2. Parallax repeating grid (Distant slow backdrop)
@@ -64,7 +97,14 @@ class BackgroundFx {
     this.gridSprite = scene.add.tileSprite(width / 2, height / 2, width, height, 'bg-grid');
     this.gridSprite.setDepth(-11);
     this.gridSprite.setScrollFactor(0);
-    this.gridSprite.setAlpha(0.24);
+
+    const gridAlpha = isPeaceful ? 0.07 : 0.12 + (this.difficulty / 10) * 0.28;
+    this.gridSprite.setAlpha(gridAlpha);
+    if (isPeaceful) {
+      this.gridSprite.setTint(0x00bcd4); // Soft teal tint
+    } else {
+      this.gridSprite.clearTint();
+    }
 
     const levelWidth = (scene as any).level?.pixelWidth || width * 3;
     const levelHeight = (scene as any).level?.pixelHeight || height;
@@ -73,16 +113,16 @@ class BackgroundFx {
     if (this.midGroundGfx) this.midGroundGfx.destroy();
     this.midGroundGfx = scene.add.graphics();
     this.midGroundGfx.setDepth(-10);
-    this.midGroundGfx.setScrollFactor(0.18); // Very slow
+    this.midGroundGfx.setScrollFactor(0.18);
 
-    // Draw structural details in the deep midground
+    const pillarColor = isPeaceful ? 0x90a4ae : 0x0a0c12;
+    const cableColor = isPeaceful ? 0xb0bec5 : 0x090b10;
+
     for (let x = 100; x < levelWidth; x += 360) {
-      // Small vertical frame lines
-      this.midGroundGfx.fillStyle(0x0a0c12, 0.65);
+      this.midGroundGfx.fillStyle(pillarColor, isPeaceful ? 0.4 : 0.65);
       this.midGroundGfx.fillRect(x, -200, 16, levelHeight + 400);
 
-      // Hanging catenary wires for industrial atmosphere
-      this.midGroundGfx.lineStyle(1.5, 0x090b10, 0.55);
+      this.midGroundGfx.lineStyle(1.5, cableColor, isPeaceful ? 0.35 : 0.55);
 
       const wire1 = new Phaser.Curves.QuadraticBezier(
         new Phaser.Math.Vector2(x, 150),
@@ -99,62 +139,103 @@ class BackgroundFx {
       wire2.draw(this.midGroundGfx);
     }
 
-    // 4. Parallax Support Layer B: Near-Background Columns & server blinking lights
+    // 4. Parallax Support Layer B: Columns & supports
     if (this.nearGroundGfx) this.nearGroundGfx.destroy();
     this.nearGroundGfx = scene.add.graphics();
     this.nearGroundGfx.setDepth(-8);
-    this.nearGroundGfx.setScrollFactor(0.36); // Faster movement
+    this.nearGroundGfx.setScrollFactor(0.36);
+
+    const nearPillarColor = isPeaceful ? 0xb0bec5 : 0x10131d;
 
     for (let x = 200; x < levelWidth; x += 400) {
-      // Draw thicker pillars
-      this.nearGroundGfx.fillStyle(0x10131d, 0.85);
+      this.nearGroundGfx.fillStyle(nearPillarColor, isPeaceful ? 0.5 : 0.85);
       this.nearGroundGfx.fillRect(x, -200, 38, levelHeight + 400);
-
-      // Cross structures
       this.nearGroundGfx.fillRect(x - 80, 100, 198, 10);
       this.nearGroundGfx.fillRect(x - 40, 420, 118, 10);
 
-      // Truss X structure
-      this.nearGroundGfx.lineStyle(2, 0x10131d, 0.8);
-      this.nearGroundGfx.beginPath();
-      this.nearGroundGfx.moveTo(x, 100);
-      this.nearGroundGfx.lineTo(x + 38, 160);
-      this.nearGroundGfx.moveTo(x + 38, 100);
-      this.nearGroundGfx.lineTo(x, 160);
-      this.nearGroundGfx.strokePath();
+      this.nearGroundGfx.lineStyle(2, nearPillarColor, isPeaceful ? 0.45 : 0.8);
+      const wire = new Phaser.Curves.QuadraticBezier(
+        new Phaser.Math.Vector2(x, 100),
+        new Phaser.Math.Vector2(x + 19, 130),
+        new Phaser.Math.Vector2(x + 38, 100)
+      );
+      wire.draw(this.nearGroundGfx);
     }
 
-    // 5. Ambient drifting sparks (Neon embers rising)
+    // 5. Hostile Reactor Overlay (throbbing red tint for diff 8..10)
+    if (this.difficulty >= 8 && !isPeaceful) {
+      this.hostileOverlay = scene.add.graphics();
+      this.hostileOverlay.setDepth(-5);
+      this.hostileOverlay.setScrollFactor(0);
+      this.hostileOverlay.fillStyle(COLOR.danger, 1);
+      this.hostileOverlay.fillRect(0, 0, width, height);
+      this.hostileOverlay.setBlendMode(Phaser.BlendModes.ADD);
+      this.hostileOverlay.setAlpha(0.04);
+    }
+
+    // 6. Ambient drifting sparks (Neon embers rising)
     if (this.sparkEmitter) {
       this.sparkEmitter.destroy();
       this.sparkEmitter = null;
     }
+
+    let sparkQuantity = 1;
+    let sparkFreq = 280;
+    let sparkSpeedY = { min: -18, max: -6 };
+    let sparkScale = { min: 0.12, max: 0.38 };
+    let sparkTints = [COLOR.interactive, COLOR.danger, 0xffa800];
+
+    if (isPeaceful) {
+      sparkQuantity = 1;
+      sparkFreq = 180;
+      sparkSpeedY = { min: -8, max: -3 };
+      sparkScale = { min: 0.16, max: 0.4 };
+      sparkTints = [0xfff9c4, 0xffffff]; // Warm sun dapples
+    } else if (this.difficulty >= 8) {
+      sparkQuantity = 2; // Extra dense sparks
+      sparkFreq = 110;
+      sparkSpeedY = { min: -32, max: -12 }; // Fast rising embers
+      sparkScale = { min: 0.15, max: 0.45 };
+      sparkTints = [COLOR.danger, 0xffa800]; // Industrial meltdown sparks
+    } else if (this.difficulty <= 3) {
+      sparkQuantity = 1;
+      sparkFreq = 480; // Sparse sparks
+      sparkSpeedY = { min: -10, max: -4 };
+      sparkScale = { min: 0.1, max: 0.28 };
+      sparkTints = [COLOR.interactive]; // Peaceful cold cyan
+    }
+
     const sparkParticles = scene.add.particles(0, 0, 'spark-mote', {
       x: { min: 0, max: levelWidth },
       y: { min: 0, max: levelHeight },
-      quantity: 1,
-      frequency: 280,
-      lifespan: 5000,
-      speedY: { min: -18, max: -6 },
+      quantity: sparkQuantity,
+      frequency: sparkFreq,
+      lifespan: isPeaceful ? 6000 : 5000,
+      speedY: sparkSpeedY,
       speedX: { min: -5, max: 5 },
-      scale: { min: 0.12, max: 0.38 },
-      alpha: { start: 0.7, end: 0 },
+      scale: sparkScale,
+      alpha: { start: isPeaceful ? 0.4 : 0.7, end: 0 },
       blendMode: Phaser.BlendModes.ADD,
-      tint: [COLOR.interactive, COLOR.danger, 0xffa800],
+      tint: sparkTints,
     });
-    sparkParticles.setDepth(-6); // Behind terrain, in front of background girders
+    sparkParticles.setDepth(-6);
     this.sparkEmitter = sparkParticles;
 
-    // 6. Spotlight radial glow centered on player (Behind solids)
+    // 7. Spotlight radial glow centered on player (Behind solids)
     if (this.glowSprite) this.glowSprite.destroy();
     this.glowSprite = scene.add.sprite(0, 0, 'player-glow');
-    this.glowSprite.setDepth(1); // Behind solids (depth 2) and player (depth 10)
+    this.glowSprite.setDepth(1);
     this.glowSprite.setBlendMode(Phaser.BlendModes.ADD);
+    if (isPeaceful) {
+      this.glowSprite.setTint(0xfff9c4); // Warm golden light
+    } else {
+      this.glowSprite.clearTint();
+    }
 
-    // 7. Additive Neon glow overlay graphics
+    // 8. Additive Neon glow overlay graphics
     if (this.neonGfx) this.neonGfx.destroy();
     this.neonGfx = scene.add.graphics();
-    this.neonGfx.setDepth(4); // Just above portal/hazards (depth 3)
+    this.neonGfx.setDepth(4);
     this.neonGfx.setBlendMode(Phaser.BlendModes.ADD);
 
     // Set portal blend mode to ADD for glow
@@ -167,10 +248,96 @@ class BackgroundFx {
       });
     }
 
+    // 9. Milestone presentation overlays
+    if (this.special === 'wall') {
+      this.showMilestoneCard(scene, 'THE WALL', 'A CAMPAIGN MILESTONE. SURVIVE.');
+    } else if (isPeaceful) {
+      this.showMilestoneCard(scene, 'A GENTLE PLACE', 'LEVEL 250. REST BEFORE THE END.');
+    }
+
     // Wire updater into the scene update loop
     scene.events.on('update', this.updateBackground, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       scene.events.off('update', this.updateBackground, this);
+    });
+  }
+
+  private showMilestoneCard(scene: Phaser.Scene, titleStr: string, subtitleStr: string) {
+    const { width, height } = VIEW;
+    
+    // Black cinematic background
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 0.9)
+      .setScrollFactor(0)
+      .setDepth(1000);
+
+    const isPeaceful = this.special === 'peaceful';
+    const titleColor = isPeaceful ? '#00e676' : '#ff3b3b';
+
+    // Title text
+    const title = scene.add.text(width / 2, height / 2 - 25, titleStr, {
+      fontFamily: '"Space Grotesk", "Segoe UI", system-ui, sans-serif',
+      fontSize: '44px',
+      color: titleColor,
+      stroke: '#000000',
+      strokeThickness: 4,
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1001)
+      .setLetterSpacing(6)
+      .setScale(0.85);
+
+    // Subtitle text
+    const sub = scene.add.text(width / 2, height / 2 + 30, subtitleStr, {
+      fontFamily: '"Inter", "Segoe UI", system-ui, sans-serif',
+      fontSize: '13px',
+      color: '#a6a9a6',
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1001)
+      .setLetterSpacing(4)
+      .setAlpha(0);
+
+    // Screen kick/shake on milestone entry
+    if (!isPeaceful) {
+      scene.cameras.main.shake(1200, 0.003);
+    }
+
+    // Snappy entrance tween
+    scene.tweens.add({
+      targets: title,
+      scale: 1,
+      duration: 320,
+      ease: 'Back.out',
+    });
+
+    scene.tweens.add({
+      targets: sub,
+      alpha: 1,
+      delay: 280,
+      duration: 400,
+    });
+
+    // Hold, then fade out and destroy
+    scene.time.delayedCall(2200, () => {
+      scene.tweens.add({
+        targets: [title, sub],
+        alpha: 0,
+        y: '-=15',
+        duration: 500,
+        onComplete: () => {
+          title.destroy();
+          sub.destroy();
+        }
+      });
+
+      scene.tweens.add({
+        targets: bg,
+        alpha: 0,
+        duration: 750,
+        onComplete: () => bg.destroy()
+      });
     });
   }
 
@@ -190,28 +357,37 @@ class BackgroundFx {
     const playerView = (cam as any)._follow as Phaser.GameObjects.Container | null;
     if (playerView && this.glowSprite) {
       this.glowSprite.setPosition(playerView.x, playerView.y);
-      // Pulsate player glow subtly over time
       const pulse = 0.85 + 0.15 * Math.sin(time / 240);
       this.glowSprite.setScale(pulse);
     }
 
-    // Render neon glow on interactive assets and custom hazards (Spikes, Blades, GravityPads)
+    // Pulse the hostile reactor overlay if active
+    if (this.hostileOverlay) {
+      this.hostileOverlay.setAlpha(0.02 + 0.02 * Math.sin(time / 160));
+    }
+
+    // Render neon glow on interactive assets and custom hazards
     if (this.neonGfx) {
       this.neonGfx.clear();
       const level = (scene as any).level;
       if (level) {
         const TILE = 32;
-        const pulse = 0.5 + 0.5 * Math.sin(time / 200);
+        const isPeaceful = this.special === 'peaceful';
+        
+        // Glow scale and pulsation speed escalate with difficulty
+        const glowScale = isPeaceful ? 0.35 : 0.4 + (this.difficulty / 10) * 0.9;
+        const pulseSpeed = isPeaceful ? 240 : Math.max(80, 200 - this.difficulty * 11);
+        const pulse = 0.5 + 0.5 * Math.sin(time / pulseSpeed);
 
-        // A. Gravity Pads: neon cyan rings pulsing
+        // A. Gravity Pads
         for (const p of level.gravityPads ?? []) {
           const cx = p.x * TILE + TILE / 2;
           const cy = p.y * TILE + TILE / 2;
-          this.neonGfx.lineStyle(1.5, COLOR.interactive, 0.45 + pulse * 0.35);
+          this.neonGfx.lineStyle(1.5 * glowScale, COLOR.interactive, 0.45 + pulse * 0.35);
           this.neonGfx.strokeCircle(cx, cy, 14 + pulse * 4);
         }
 
-        // B. Switches: small indicator dot glow
+        // B. Switches
         for (const s of level.switches ?? []) {
           const px = s.x * TILE;
           const py = s.y * TILE;
@@ -220,32 +396,30 @@ class BackgroundFx {
           this.neonGfx.fillCircle(px + TILE / 2, py + TILE - 12, 4 + pulse * 1.5);
         }
 
-        // C. Teleporters: outer glowing boundary
+        // C. Teleporters
         for (const t of level.teleporters ?? []) {
           const w = (t.w ?? 1) * TILE;
           const h = (t.h ?? 1) * TILE;
           const cx = t.x * TILE + w / 2;
           const cy = t.y * TILE + h / 2;
-          this.neonGfx.lineStyle(2, 0x35e0e0, 0.3 + pulse * 0.25);
+          this.neonGfx.lineStyle(2 * glowScale, 0x35e0e0, 0.3 + pulse * 0.25);
           this.neonGfx.strokeCircle(cx, cy, Math.min(w, h) * 0.6 + pulse * 2);
         }
 
-        // D. Hazards (Spikes & Blades): Additive neon overlays
+        // D. Hazards (Spikes & Blades)
         for (const h of level.hazards ?? []) {
           if (!h.isVisible()) continue;
 
-          // Harmless/fake hazards glow with distinct cyan/accent colors instead of danger red
           const isLethal = h.isLethalNow();
-          const baseColor = h.spec.harmless ? COLOR.accent : COLOR.danger;
-          const opacity = isLethal ? (0.4 + pulse * 0.3) : 0.15;
+          // In peaceful level, render spikes/blades in calming yellow/gold
+          const baseColor = isPeaceful ? 0xffe082 : (h.spec.harmless ? COLOR.accent : COLOR.danger);
+          const opacity = isLethal ? (0.4 + pulse * 0.3) * glowScale : 0.15;
 
           if (h.kind === 'spike') {
-            // Draw a glowing bottom line under the spike base
             this.neonGfx.fillStyle(baseColor, opacity * 0.4);
             this.neonGfx.fillRect(h.x, h.y + h.h - 4, h.w, 4);
 
-            // Glowing triangle outlines around the spike visual tips
-            this.neonGfx.lineStyle(1.5, baseColor, opacity * 0.7);
+            this.neonGfx.lineStyle(1.2 * glowScale, baseColor, opacity * 0.7);
             const teeth = Math.max(1, Math.round(h.w / (TILE / 3)));
             const tw = h.w / teeth;
             for (let i = 0; i < teeth; i++) {
@@ -257,14 +431,12 @@ class BackgroundFx {
             const cy = h.y + h.h / 2;
             const r = Math.min(h.w, h.h) / 2;
 
-            // Translucent glowing circle trail representing high friction
-            this.neonGfx.lineStyle(2.5, baseColor, opacity * 0.6);
+            this.neonGfx.lineStyle(2 * glowScale, baseColor, opacity * 0.6);
             this.neonGfx.strokeCircle(cx, cy, r + pulse * 2);
 
-            // Additive glowing rotating blade spokes
             for (let k = 0; k < 4; k++) {
               const a = h.angle + (k * Math.PI) / 2;
-              this.neonGfx.lineStyle(1.5, baseColor, opacity * 0.85);
+              this.neonGfx.lineStyle(1.2 * glowScale, baseColor, opacity * 0.85);
               this.neonGfx.beginPath();
               this.neonGfx.moveTo(cx, cy);
               this.neonGfx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
@@ -273,12 +445,13 @@ class BackgroundFx {
           }
         }
 
-        // E. Portal: swirling vortex neon effect
+        // E. Portal: swirling vortex
         const portal = level.portal;
         if (portal) {
           const cx = portal.x;
           const cy = portal.y;
-          this.neonGfx.lineStyle(1.5, COLOR.success, 0.45 + pulse * 0.35);
+          const portalColor = isPeaceful ? 0x00bcd4 : COLOR.success;
+          this.neonGfx.lineStyle(1.5 * glowScale, portalColor, 0.45 + pulse * 0.35);
           this.neonGfx.beginPath();
           for (let i = 0; i < 40; i++) {
             const angle = 0.25 * i + time * 0.005;
@@ -299,7 +472,7 @@ class BackgroundFx {
     const canvas = scene.textures.createCanvas('bg-grid', 64, 64);
     if (canvas) {
       const ctx = canvas.context;
-      ctx.strokeStyle = '#181b24'; // surface line
+      ctx.strokeStyle = '#181b24';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, 64); ctx.lineTo(0, 0); ctx.lineTo(64, 0);
@@ -314,7 +487,7 @@ class BackgroundFx {
     if (canvas) {
       const ctx = canvas.context;
       const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-      grad.addColorStop(0, 'rgba(0, 209, 255, 0.16)'); // interactive tint
+      grad.addColorStop(0, 'rgba(0, 209, 255, 0.16)');
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 256);

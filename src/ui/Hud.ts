@@ -9,12 +9,14 @@ import Phaser from 'phaser';
 import { COLOR, FONT, hex } from '../core/theme';
 import type { HealthSystem } from '../systems/HealthSystem';
 import { HudIcons } from './HudIcons';
+import { planFor } from '../game/levelPlan';
 
 const HEART_LIMIT = 8; // above this we switch to "♥ N"
 
 export class Hud {
   private hearts: Phaser.GameObjects.Text;
   private levelText: Phaser.GameObjects.Text;
+  private difficultyText: Phaser.GameObjects.Text;
   private pulse?: Phaser.Tweens.Tween;
   private unsub: () => void;
   private heartImages: Phaser.GameObjects.Image[] = [];
@@ -32,7 +34,7 @@ export class Hud {
       .setDepth(900);
 
     this.levelText = scene.add
-      .text(scene.scale.width - 20, 18, `LEVEL ${String(level).padStart(3, '0')}`, {
+      .text(scene.scale.width - 20, 18, `LEVEL ${String(level).padStart(3, '0')} / 250`, {
         fontFamily: FONT.display,
         fontSize: '18px',
         color: hex(COLOR.text2),
@@ -41,6 +43,19 @@ export class Hud {
       .setScrollFactor(0)
       .setDepth(900)
       .setLetterSpacing(3);
+
+    this.difficultyText = scene.add
+      .text(scene.scale.width - 20, 42, '', {
+        fontFamily: FONT.mono,
+        fontSize: '11px',
+        color: hex(COLOR.textMuted),
+      })
+      .setOrigin(1, 0)
+      .setScrollFactor(0)
+      .setDepth(900)
+      .setLetterSpacing(2);
+
+    this.updateDifficultyIndicator(level);
 
     this.render(this.health.current, this.health.max);
     this.unsub = this.health.onChange((c, m) => this.render(c, m));
@@ -132,8 +147,17 @@ export class Hud {
     });
   }
 
+  private updateDifficultyIndicator(level: number): void {
+    const plan = planFor(level);
+    const diff = plan.difficulty; // 1..10
+    const colorHex = diff <= 3 ? hex(COLOR.success) : diff <= 7 ? hex(COLOR.warning) : hex(COLOR.danger);
+    const dots = '▲'.repeat(diff) + '△'.repeat(10 - diff);
+    this.difficultyText.setText(dots).setColor(colorHex);
+  }
+
   setLevel(level: number): void {
-    this.levelText.setText(`LEVEL ${String(level).padStart(3, '0')}`);
+    this.levelText.setText(`LEVEL ${String(level).padStart(3, '0')} / 250`);
+    this.updateDifficultyIndicator(level);
   }
 
   destroy(): void {
@@ -141,6 +165,7 @@ export class Hud {
     this.pulse?.stop();
     this.hearts.destroy();
     this.levelText.destroy();
+    this.difficultyText.destroy();
     this.heartImages.forEach((img) => img.destroy());
   }
 }
