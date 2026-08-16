@@ -1,6 +1,37 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 2 (current) — the visual skin & atmosphere
+> ## ROUND 4 (current) — escalating atmosphere across the 250-level campaign
+> Rounds 1–3 are merged. Thank you — and note I fixed your CharacterSkin sprite
+> sheet (frames weren't registered) and a death-freeze (hit-stop never resumed).
+>
+> The game is now a **250-level campaign** driven by `src/game/levelPlan.ts` +
+> `composer.ts` (do NOT edit those — gameplay/geometry are Claude's). Your job:
+> make the **atmosphere escalate** with difficulty. Branch `feat/antigravity-4`
+> off the latest `master`. New files / your own visual files only. Use the seams.
+>
+> 1. **Escalating BackgroundFx** — the `level:start` bus event now carries
+>    `{ level, world, difficulty (1..10), special }`. Scale the mood with
+>    `difficulty`: calm/soft early, progressively darker, more hostile lighting,
+>    denser/faster ambient motes, more aggressive neon as it climbs. Keep the ONE
+>    dark-industrial identity (no biomes) — intensify it, don't reskin it.
+> 2. **Milestone presentation** — when `special === 'wall'`, a brief dramatic
+>    title card / vignette on level start ("THE WALL", etc.). When
+>    `special === 'peaceful'` (level 250), flip to a genuinely calm, bright,
+>    beautiful look — the one gentle level before the ending.
+> 3. **Hazard neon polish** — additive glow on spikes/blades/portals scaled a bit
+>    by difficulty (overlay only; never change collision or the hazard geometry).
+> 4. **HUD** — optionally show `LEVEL nnn / 250` and a small difficulty indicator
+>    (design §10 iconography). Keep it minimal; the game may hide it.
+>
+> Do NOT touch: `levelPlan.ts`, `composer.ts`, `modules.ts`, `hazards.ts`,
+> `dynamics.ts`, `Level.ts`, `GameScene.ts`, `types.ts`, `LevelManager.ts`,
+> `health.ts`, `scripts/**`. Flag any gameplay bug in the PR; I'll fix it in-lane.
+> Build green, `npm test` passes, works desktop + mobile, PR against `master`.
+>
+> ---
+> (Earlier rounds below for reference.)
+
+> ## ROUND 2 — the visual skin & atmosphere
 > Round 1 (audio, touch, death FX, packaging) is **merged into `master`**. Thank you.
 > Now read **`TERRAIN.md`** — the terrain overhaul is split; you own the **visual skin**. Work on a
 > fresh branch `feat/antigravity-2` off the latest `master`. New files only; use the seams (event

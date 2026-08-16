@@ -18,6 +18,7 @@ import { InputManager } from '../input/InputManager';
 import { Player } from '../game/Player';
 import { Level } from '../game/Level';
 import { LevelManager } from '../game/LevelManager';
+import { planFor } from '../game/levelPlan';
 import { Hud } from '../ui/Hud';
 import { Toast } from '../ui/Toast';
 import { DeathOverlay } from '../ui/DeathOverlay';
@@ -121,7 +122,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
     // Begin the level (refills health, bumps attempts, fires on_level_start).
     game.startLevel(levelNum);
-    bus.emit('level:start', { level: levelNum, world: this.level.data.world });
+    bus.emit('level:start', {
+      level: levelNum,
+      world: this.level.data.world,
+      difficulty: planFor(levelNum).difficulty, // 1..10, for escalating atmosphere
+      special: planFor(levelNum).special ?? '',
+    });
 
     // Question triggers: a beat after the level settles, and once more at a
     // random moment mid-level. The Baby brain decides whether to actually ask.
