@@ -56,10 +56,14 @@ export class PauseOverlay {
     const items: Array<[string, () => void]> = [
       ['RESUME', () => { this.hide(); handlers.onResume(); }],
       ['RESTART CHECKPOINT', () => { this.hide(); handlers.onRestart(); }],
+      ['SETTINGS', () => {
+        this.scene.scene.pause();
+        this.scene.scene.launch('Settings', { returnTo: this.scene.scene.key });
+      }],
       ['QUIT', () => { this.hide(); handlers.onQuit(); }],
     ];
     items.forEach(([label, fn], i) => {
-      const b = makeButton(this.scene, width / 2, height / 2 - 40 + i * 54, label, fn);
+      const b = makeButton(this.scene, width / 2, height / 2 - 60 + i * 50, label, fn);
       b.container.setScrollFactor(0).setDepth(1001);
       this.group.push(b.container);
     });

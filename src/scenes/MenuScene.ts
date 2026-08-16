@@ -45,7 +45,10 @@ export class MenuScene extends Phaser.Scene {
     makeButton(this, cx, height * 0.52, 'PLAY', () => this.play(), { emphasis: true });
     const startY = height * 0.66;
     const gap = 60;
-    makeButton(this, cx, startY, 'SETTINGS', () => this.info('SETTINGS', 'Coming soon.\nVolume, controls, accessibility.'));
+    makeButton(this, cx, startY, 'SETTINGS', () => {
+      this.scene.pause();
+      this.scene.launch('Settings', { returnTo: 'Menu' });
+    });
     makeButton(this, cx, startY + gap, 'ABOUT', () =>
       this.info('ABOUT', 'DEAD END\nA game that remembers what you did.\nScripted by Baby.'));
     makeButton(this, cx, startY + gap * 2, 'QUIT', () => this.quit());
