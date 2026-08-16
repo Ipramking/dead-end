@@ -5,6 +5,7 @@ import { getGame } from '../core/GameManager';
 class CharacterSkin {
   private isLanding = false;
   private landTimer: number | null = null;
+  private trailTimer = 0;
 
   constructor() {
     bus.on('level:start', () => {
@@ -65,7 +66,7 @@ class CharacterSkin {
     });
   }
 
-  private updateSkin(_time: number, _delta: number) {
+  private updateSkin(_time: number, delta: number) {
     const game = getGame();
     const scene = game.activeScene;
     if (!scene || !scene.sys.isActive()) return;
@@ -76,6 +77,18 @@ class CharacterSkin {
 
     const sprite = playerView.getByName('character-skin-sprite') as Phaser.GameObjects.Sprite | null;
     if (!sprite) return;
+
+    // Generate motion trails when moving fast (e.g. falling or jumping fast)
+    const speed = Math.hypot(player.body.vel.x, player.body.vel.y);
+    if (speed > 180) {
+      this.trailTimer -= delta;
+      if (this.trailTimer <= 0) {
+        this.trailTimer = 75; // Spawn every 75ms
+        this.spawnAfterimage(scene, playerView.x, playerView.y, sprite);
+      }
+    } else {
+      this.trailTimer = 0;
+    }
 
     // Wall slide detection
     // If not on ground, and touching wall in the direction we are facing
@@ -97,6 +110,31 @@ class CharacterSkin {
     } else {
       sprite.play('char-idle', true);
     }
+  }
+
+  private spawnAfterimage(scene: Phaser.Scene, x: number, y: number, sourceSprite: Phaser.GameObjects.Sprite) {
+    const playerView = sourceSprite.parentContainer;
+    if (!playerView) return;
+
+    // Draw an additive, translucent copy of the player sprite at their current location
+    const afterimage = scene.add.sprite(x, y, 'character-sheet', sourceSprite.frame.name);
+    afterimage.setDepth(9); // Render behind the player view container (depth 10)
+    afterimage.setScale(playerView.scaleX, playerView.scaleY);
+    afterimage.setAlpha(0.4);
+    afterimage.setTint(0x00d1ff); // Neon cyan speed trail
+    afterimage.setBlendMode(Phaser.BlendModes.ADD);
+
+    scene.tweens.add({
+      targets: afterimage,
+      alpha: 0,
+      scaleX: playerView.scaleX * 0.82,
+      scaleY: playerView.scaleY * 0.82,
+      duration: 260,
+      ease: 'Sine.easeOut',
+      onComplete: () => {
+        afterimage.destroy();
+      }
+    });
   }
 
   private generateCharacterSheet(scene: Phaser.Scene) {
