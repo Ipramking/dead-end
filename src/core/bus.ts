@@ -23,6 +23,7 @@ export type GameEventName =
   | 'switch'
   | 'teleport'
   | 'victory'
+  | 'settings:change'
   | 'speak';
 
 export interface GameEventPayload {
