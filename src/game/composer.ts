@@ -57,12 +57,40 @@ export function buildLevel(n: number): LevelData {
   walk(x, y);
   let lastGapLanding = -10;
 
+  // Vertical-shaft state: when active, the path commits to a sustained climb
+  // (or descent) as a SWITCHBACK staircase inside a narrow x-band — the player
+  // must genuinely go up/down, not just drift right (design: multi-directional).
+  let shaft = 0;                 // steps remaining; >0 = climbing, <0 = descending
+  let bandLo = 0, bandHi = 0;    // the switchback's horizontal band
+
   for (let i = 0; i < plan.pathLength; i++) {
     if (x <= 2) dir = 1;
     if (x >= plan.cols - 3) dir = -1;
 
+    // Maybe START a shaft: needs vertical room and a quiet stretch ahead.
+    if (
+      shaft === 0 && !peaceful && plan.mechanics.shafts &&
+      i < plan.pathLength - 6 && y > 8 && y < plan.rows - 8 && rng() < 0.04
+    ) {
+      const climb = rng() < 0.55; // climbs a touch more often than it drops
+      shaft = (climb ? 1 : -1) * (4 + Math.floor(rng() * 5)); // 4..8 steps tall
+      bandLo = Math.max(2, x - 1);
+      bandHi = Math.min(plan.cols - 3, x + 3);
+    }
+
     const r = rng();
-    if (r < pUp && y > 4) {
+    if (shaft !== 0) {
+      // One switchback step: move sideways within the band (bounce off edges),
+      // change elevation by one — a diagonal step always has footing below.
+      const climbing = shaft > 0;
+      if (x <= bandLo) dir = 1; else if (x >= bandHi) dir = -1;
+      x += dir;
+      y += climbing ? -1 : 1;
+      x = Math.max(bandLo, Math.min(bandHi, x));
+      y = Math.max(4, Math.min(plan.rows - 5, y));
+      walk(x, y);
+      shaft += climbing ? -1 : 1;
+    } else if (r < pUp && y > 4) {
       x += dir; y -= 1; walk(x, y);
     } else if (r < pUp + pDown && y < plan.rows - 5) {
       x += dir; walk(x, y);
