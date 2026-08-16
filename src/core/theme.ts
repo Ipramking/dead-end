@@ -38,3 +38,37 @@ export const FONT = {
   body: '"Inter", "Segoe UI", system-ui, sans-serif',
   mono: '"JetBrains Mono", "Cascadia Code", ui-monospace, monospace',
 } as const;
+
+import { getGame } from './GameManager';
+
+export function getPaletteColor(baseColor: number): number {
+  try {
+    const game = getGame();
+    if (!game || !game.save) return baseColor;
+    const settings = game.save.get().settings;
+    if (!settings || !settings.colorblind || settings.colorblind === 'none') return baseColor;
+    
+    const mode = settings.colorblind;
+    if (mode === 'protanopia') {
+      if (baseColor === COLOR.danger) return 0x0072b2; // blue
+      if (baseColor === COLOR.success) return 0xf0e442; // yellow
+      if (baseColor === COLOR.interactive) return 0x56b4e9; // sky blue
+      if (baseColor === COLOR.warning) return 0xe69f00; // orange
+    }
+    if (mode === 'deuteranopia') {
+      if (baseColor === COLOR.danger) return 0xd55e00; // vermillion
+      if (baseColor === COLOR.success) return 0x009e73; // bluish green
+      if (baseColor === COLOR.interactive) return 0x0072b2; // blue
+      if (baseColor === COLOR.warning) return 0xf0e442; // yellow
+    }
+    if (mode === 'tritanopia') {
+      if (baseColor === COLOR.danger) return 0xd55e00; // red-orange
+      if (baseColor === COLOR.success) return 0x009e73; // green
+      if (baseColor === COLOR.interactive) return 0xf0e442; // yellow
+      if (baseColor === COLOR.warning) return 0xcc79a7; // reddish purple
+    }
+  } catch (e) {
+    // Game/Save not ready yet during boot
+  }
+  return baseColor;
+}

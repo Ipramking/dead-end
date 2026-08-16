@@ -324,34 +324,39 @@ class CharacterSkin {
 
     scene.anims.create({
       key: 'char-idle',
-      frames: [{ key: 'character-sheet', frame: 0 }],
+      frames: [{ key: 'character-sheet', frame: '0' }],
     });
 
     scene.anims.create({
       key: 'char-run',
-      frames: scene.anims.generateFrameNumbers('character-sheet', { start: 1, end: 4 }),
+      frames: [
+        { key: 'character-sheet', frame: '1' },
+        { key: 'character-sheet', frame: '2' },
+        { key: 'character-sheet', frame: '3' },
+        { key: 'character-sheet', frame: '4' }
+      ],
       frameRate: 11,
       repeat: -1,
     });
 
     scene.anims.create({
       key: 'char-jump',
-      frames: [{ key: 'character-sheet', frame: 5 }],
+      frames: [{ key: 'character-sheet', frame: '5' }],
     });
 
     scene.anims.create({
       key: 'char-fall',
-      frames: [{ key: 'character-sheet', frame: 6 }],
+      frames: [{ key: 'character-sheet', frame: '6' }],
     });
 
     scene.anims.create({
       key: 'char-wall-slide',
-      frames: [{ key: 'character-sheet', frame: 7 }],
+      frames: [{ key: 'character-sheet', frame: '7' }],
     });
 
     scene.anims.create({
       key: 'char-land',
-      frames: [{ key: 'character-sheet', frame: 8 }],
+      frames: [{ key: 'character-sheet', frame: '8' }],
     });
   }
 }
