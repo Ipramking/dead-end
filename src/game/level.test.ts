@@ -6,6 +6,7 @@ import { LEVEL_02 } from './levels/level02';
 import { LEVEL_04 } from './levels/level04';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
+import { TILE } from '../core/constants';
 import type { LevelData } from '../core/types';
 
 describe('checkpoints — where you land when you run out of hearts', () => {
@@ -57,6 +58,22 @@ describe('switches, doors, teleporters', () => {
     expect(lvl.switches.length).toBe(1);
     expect(lvl.teleporters.length).toBe(1);
     expect(lvl.teleporters[0].toX).toBe(35);
+  });
+});
+
+describe('fake portals — decoy exits', () => {
+  it('parses and detects a decoy-portal touch', () => {
+    const data: LevelData = {
+      id: 1, name: 't', world: 1,
+      grid: ['....', '####'],
+      fakePortals: [{ x: 2, y: 0 }],
+    };
+    const lvl = new Level(data);
+    expect(lvl.fakePortals.length).toBe(1);
+    const body = new PhysicsBody(2 * TILE, 0, 20, 20); // right at the decoy
+    expect(lvl.fakePortalAt(body)).toBe(0);
+    const away = new PhysicsBody(0, 0, 10, 10);
+    expect(lvl.fakePortalAt(away)).toBe(-1);
   });
 });
 

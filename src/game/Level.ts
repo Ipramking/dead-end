@@ -39,6 +39,8 @@ export class Level implements SolidGrid {
   readonly channels: Record<string, boolean> = {};
   readonly switches: SwitchSpec[] = [];
   readonly teleporters: TeleporterSpec[] = [];
+  /** Decoy exits that look real but don't complete the level (§7). */
+  readonly fakePortals: Pt[] = [];
   private switchGfx?: Phaser.GameObjects.Graphics;
   private portalView?: Phaser.GameObjects.Container;
 
@@ -62,6 +64,16 @@ export class Level implements SolidGrid {
       h.bindChannels(this.channels);
       this.hazards.push(h);
     }
+    for (const p of data.fakePortals ?? []) this.fakePortals.push({ x: p.x, y: p.y });
+  }
+
+  /** Index of a fake portal the body is touching, or -1. */
+  fakePortalAt(body: PhysicsBody): number {
+    return this.fakePortals.findIndex((p) => {
+      const dx = body.centerX - (p.x * TILE + TILE / 2);
+      const dy = body.centerY - (p.y * TILE + TILE / 2);
+      return Math.hypot(dx, dy) < TILE * 0.8;
+    });
   }
 
   private projectiles: Projectile[] = [];
@@ -230,7 +242,23 @@ export class Level implements SolidGrid {
     this.redrawSwitches();
     for (const h of this.hazards) h.draw(scene, this.biome.spike);
     this.projGfx = scene.add.graphics().setDepth(5);
+    this.drawFakePortals(scene);
     this.portalView = this.drawPortal(scene);
+  }
+
+  private drawFakePortals(scene: Phaser.Scene): void {
+    // Identical to the real exit — the deception is that there's more than one.
+    const g = scene.add.graphics().setDepth(4);
+    for (const p of this.fakePortals) {
+      const cx = p.x * TILE + TILE / 2;
+      const cy = p.y * TILE + TILE / 2;
+      g.fillStyle(this.biome.portal, 0.12);
+      g.fillCircle(cx, cy, TILE * 1.15);
+      g.lineStyle(3, this.biome.portal, 0.9);
+      g.strokeCircle(cx, cy, TILE * 0.7);
+      g.fillStyle(this.biome.portal, 0.85);
+      g.fillCircle(cx, cy, TILE * 0.34);
+    }
   }
 
   private drawTeleporters(scene: Phaser.Scene): void {

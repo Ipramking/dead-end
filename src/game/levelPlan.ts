@@ -31,6 +31,7 @@ export interface LevelMechanics {
   lasers: boolean;     // toggling laser beams (timing)
   projectiles: boolean;// turrets that fire timed projectiles
   crushers: boolean;   // slamming crusher blocks
+  fakePortal: boolean; // a decoy exit somewhere on the path
 }
 
 export interface LevelPlan {
@@ -82,6 +83,7 @@ export function planFor(n: number): LevelPlan {
     lasers: level >= 53,
     projectiles: level >= 43,
     crushers: level >= 106,
+    fakePortal: level >= 22,
   };
 
   let special: LevelPlan['special'];

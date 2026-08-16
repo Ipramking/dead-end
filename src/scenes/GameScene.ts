@@ -55,6 +55,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private gravityCooldown = 0;
   private teleCooldown = 0;
   private platesFired = new Set<number>();
+  private fakesTouched = new Set<number>();
 
   // Reversed-controls consequence state (temporary + telegraphed).
   private reverseIndicator?: Phaser.GameObjects.Text;
@@ -79,6 +80,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.gravityCooldown = 0;
     this.teleCooldown = 0;
     this.platesFired.clear();
+    this.fakesTouched.clear();
     this.reverseIndicator = undefined;
     this.reverseTimer = undefined;
 
@@ -217,6 +219,15 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     }
     if (this.level.reachedPortal(this.player.body)) {
       this.complete();
+      return;
+    }
+
+    // Decoy exits: touching one just mutters at you (once each) — no progress.
+    const fake = this.level.fakePortalAt(this.player.body);
+    if (fake >= 0 && !this.fakesTouched.has(fake)) {
+      this.fakesTouched.add(fake);
+      getGame().speak('Not that one.');
+      if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.005);
     }
   }
 

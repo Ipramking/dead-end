@@ -17,6 +17,7 @@ export class GridBuilder {
   readonly dynamics: DynamicSpec[] = [];
   readonly switches: SwitchSpec[] = [];
   readonly teleporters: TeleporterSpec[] = [];
+  readonly fakePortals: Array<{ x: number; y: number }> = [];
 
   constructor(readonly cols: number, readonly rows: number) {
     this.grid = Array.from({ length: rows }, () => Array<string>(cols).fill('.'));
@@ -73,6 +74,8 @@ export class GridBuilder {
   switchAt(spec: SwitchSpec): void { this.switches.push(spec); }
   teleporter(spec: TeleporterSpec): void { this.teleporters.push(spec); }
 
+  fakePortal(x: number, y: number): void { this.fakePortals.push({ x, y }); }
+
   toLevelData(id: number, name: string, world = 1): LevelData {
     return {
       id,
@@ -83,6 +86,7 @@ export class GridBuilder {
       dynamics: this.dynamics,
       switches: this.switches,
       teleporters: this.teleporters,
+      fakePortals: this.fakePortals,
     };
   }
 }

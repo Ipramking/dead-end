@@ -33,6 +33,8 @@ export interface LevelData {
   teleporters?: TeleporterSpec[];
   /** Deceptive hazards beyond the '^' grid char (§3, §5). */
   hazards?: HazardSpec[];
+  /** Decoy portals that look like the exit but aren't (§7). Tile coords. */
+  fakePortals?: Array<{ x: number; y: number }>;
 }
 
 /** The persistent save document (spec §3, §23). Versioned for migration. */
