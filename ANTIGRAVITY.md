@@ -1,6 +1,37 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 6 (current) — UX, accessibility, platform & AV review
+> ## ROUND 7 (current) — accessibility that actually works + packaging + polish
+> Round 6 merged. Two bugs from it were fixed by Claude (Settings backdrop was
+> translucent so the menu bled through; long death titles overflowed) — note the
+> pattern: any full-screen overlay you own needs a FULLY OPAQUE backdrop, and any
+> centred text must scale to fit the screen width. Branch `feat/antigravity-7` off
+> latest `master`. Same hands-off rules (no gameplay/geometry/content files).
+>
+> 1. **Global colour-blind mode (the important one).** Right now `colorblind`
+>    only recolours YOUR FX — the actual gameplay hazards (spikes/portal/etc,
+>    rendered by Claude with `COLOR.*`) are unaffected, so the mode doesn't truly
+>    help. Implement a **global post-process** (a camera/renderer colour-shift
+>    pipeline or full-screen tint pass) driven by `settings.colorblind` so the
+>    WHOLE screen remaps for protan/deuter/tritan. React to `settings:change`.
+> 2. **Build & test packaging (was #13, still open).** Actually BUILD and smoke-
+>    test Capacitor (Android) and Tauri (desktop): confirm the `npm run build`
+>    output loads, input works, viewport fits. Fix config; document exact commands
+>    in the PR. This is the biggest remaining gap.
+> 3. **Settings screen polish.** Now that it's opaque, refine the layout (spacing,
+>    a header, clear selected-row highlight, mobile touch targets); scroll if rows
+>    don't fit small screens.
+> 4. **Audio per-phase variation (#15).** Use `difficulty` on `level:start` to
+>    evolve the music/ambience across the campaign; confirm nothing is harsh.
+> 5. **Character animation review (#16).** Confirm idle/run/jump/fall/wall-slide/
+>    land read correctly in-game on real hardware; refine the sprite.
+>
+> Builds green, `npm test` passes, desktop + mobile, no hands-off edits, PR to
+> `master`.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 6 — UX, accessibility, platform & AV review
 > Rounds 1–5 merged (audio, character, atmosphere, HUD, voice). This round is a
 > bigger, self-contained UX/platform pass. Branch `feat/antigravity-6` off latest
 > `master`. New files / your own visual files only. Do NOT edit gameplay/geometry
