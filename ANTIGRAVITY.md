@@ -1,6 +1,57 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 5 (current) — give the voice a body (audio + presence)
+> ## ROUND 6 (current) — UX, accessibility, platform & AV review
+> Rounds 1–5 merged (audio, character, atmosphere, HUD, voice). This round is a
+> bigger, self-contained UX/platform pass. Branch `feat/antigravity-6` off latest
+> `master`. New files / your own visual files only. Do NOT edit gameplay/geometry
+> files: `Level.ts`, `GameScene.ts`, `dynamics.ts`, `hazards.ts`, `composer.ts`,
+> `levelPlan.ts`, `modules.ts`, `types.ts`, `LevelManager.ts`, `health.ts`,
+> `src/content/**`, `scripts/**`. Use the seams below.
+>
+> **9. Real Settings screen.** A new `SettingsScene` (register it in `main.ts` and
+>    link it from `MenuScene`/`PauseOverlay` via a small BACK-able overlay you
+>    own). Read/write `getGame().save.get().settings` and persist with
+>    `getGame().save.update({ settings: { ...current, ... } })`. Cover: master /
+>    music / sfx volume, screen shake, reduced motion, haptics, and the new
+>    accessibility fields `colorblind` ('none'|'protanopia'|'deuteranopia'|
+>    'tritanopia') and `textScale` (number, 1 = default). Your `AudioSystem`
+>    already reads the volumes — honour them live.
+>
+> **10. Level-complete / transition pacing.** A cohesive title-card / transition
+>    layer keyed off the bus: `level:start` (`{level,difficulty,special}`) for
+>    intro cards (esp. `special==='wall'` and `'peaceful'`), `portal` /
+>    `level:complete` for a "LEVEL nnn COMPLETE / HEALTH RESTORED" beat. Render on
+>    `getGame().activeScene`; don't change the gameplay flow, just dress it.
+>
+> **11. Accessibility, fully wired.** Apply `settings.colorblind` (recolour your
+>    FX/HUD palettes; you may add a global tint/shader overlay), `settings.textScale`
+>    (scale your HUD/overlay text), and make sure `reducedMotion` / `screenShake`
+>    are respected everywhere in your FX (BackgroundFx, DeathFx, voice glitch).
+>
+> **12. First-time control hint / onboarding.** A one-time overlay on the first
+>    gameplay (move / jump / pause), dismissed on input. Gate it with a flag you
+>    own: `getGame().memory.get('hint_shown')` / `.set('hint_shown', 1)`.
+>
+> **13. Build & test packaging.** Actually BUILD and smoke-test the Capacitor
+>    (Android/iOS) and Tauri (desktop) targets you configured. Fix config so
+>    `npm run build` output loads under each (paths, viewport, input). Document the
+>    build commands in the PR.
+>
+> **15. Audio review.** Play through in a browser; confirm music/SFX/voice actually
+>    sound good and aren't harsh or repetitive. Tune. Add per-phase music variation
+>    if you can (use the `difficulty` on `level:start`).
+>
+> **16. Character/art review.** Confirm the red-hooded character animates correctly
+>    in-game on real hardware (idle/run/jump/fall/wall-slide/land), fix any frame
+>    issues, and polish the sprite if needed.
+>
+> Definition of done: builds green, `npm test` passes, works desktop + mobile
+> viewport, no edits to the hands-off files, PR against `master`.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 5 — give the voice a body (audio + presence)
 > The game now TALKS a lot: 150+ pooled questions + 150+ ambient dialogue lines,
 > distributed after level 30 (content + logic are Claude's — do NOT touch
 > `src/content/**`, `scripts/**`, or gameplay files). Your job: make it *feel*
