@@ -102,6 +102,41 @@ describe('awareness gate — awake from level 30', () => {
   });
 });
 
+describe('milestone interactions — the scripted "game knows you" beats', () => {
+  it('level 30 asks the first-contact question exactly once', () => {
+    const m = makeRuntime({ level: 30 });
+    m.rt.callHook('maybe_ask', 'start');
+    m.rt.callHook('maybe_ask', 'start'); // latched — silent second time
+    expect(m.questionsAsked.map((q) => q.id)).toEqual(['m_trust']);
+    expect(m.said).toContain('Before you continue... I have a question.');
+  });
+
+  it('milestones are level-specific', () => {
+    const a = makeRuntime({ level: 70 });
+    a.rt.callHook('maybe_ask', 'start');
+    expect(a.questionsAsked[0].id).toBe('m_trust2');
+
+    const b = makeRuntime({ level: 247 });
+    b.rt.callHook('maybe_ask', 'start');
+    expect(b.questionsAsked[0].id).toBe('m_last');
+  });
+
+  it('level 155 "easier?" makes it harder either way (the joke)', () => {
+    const yes = makeRuntime();
+    yes.rt.callHook('on_answer', 'm_easier', 0);
+    expect(yes.effects).toContain('add_hazards');
+    const no = makeRuntime();
+    no.rt.callHook('on_answer', 'm_easier', 1);
+    expect(no.effects).toContain('add_hazards');
+  });
+
+  it('trusting me twice (level 70) reverses your controls', () => {
+    const m = makeRuntime();
+    m.rt.callHook('on_answer', 'm_trust2', 0);
+    expect(m.effects).toContain('reverse_controls:true');
+  });
+});
+
 describe('consequences still fire from answers', () => {
   it('BETRAYS the first "easier / YES" — harder, not easier (§12)', () => {
     const { rt, said, effects } = makeRuntime();
