@@ -33,6 +33,28 @@ export class HudIcons {
       ctx.stroke();
     });
 
+    // Heart (Left Half for shattering FX)
+    this.createCanvasTexture(scene, 'hud-heart-left', 24, 24, (ctx) => {
+      ctx.fillStyle = hex(COLOR.danger);
+      ctx.beginPath();
+      ctx.moveTo(12, 6);
+      ctx.bezierCurveTo(12, 3, 5, 3, 5, 9);
+      ctx.bezierCurveTo(5, 15, 12, 21, 12, 21);
+      ctx.lineTo(12, 6);
+      ctx.fill();
+    });
+
+    // Heart (Right Half for shattering FX)
+    this.createCanvasTexture(scene, 'hud-heart-right', 24, 24, (ctx) => {
+      ctx.fillStyle = hex(COLOR.danger);
+      ctx.beginPath();
+      ctx.moveTo(12, 6);
+      ctx.lineTo(12, 21);
+      ctx.bezierCurveTo(12, 21, 19, 15, 19, 9);
+      ctx.bezierCurveTo(19, 3, 12, 3, 12, 6);
+      ctx.fill();
+    });
+
     // Skull
     this.createCanvasTexture(scene, 'hud-skull', 24, 24, (ctx) => {
       ctx.fillStyle = '#ffffff';
