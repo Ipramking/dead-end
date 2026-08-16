@@ -120,6 +120,15 @@ export function buildLevel(n: number): LevelData {
   }
   b.spawn(spawnX, spawnY);
   b.portal(portalX, portalY);
+
+  // A decoy exit somewhere along the path (never the spawn or the real exit).
+  if (!peaceful && plan.mechanics.fakePortal && pathList.length > 8 && rng() < 0.5) {
+    for (let tries = 0; tries < 8; tries++) {
+      const [fx, fy] = pathList[Math.floor(rng() * pathList.length)];
+      const farFromSpawn = (fx - spawnX) ** 2 + (fy - spawnY) ** 2 > 64;
+      if (farFromSpawn && !(fx === portalX && fy === portalY)) { b.fakePortal(fx, fy); break; }
+    }
+  }
   return b.toLevelData(n, `Level ${n}`);
 }
 

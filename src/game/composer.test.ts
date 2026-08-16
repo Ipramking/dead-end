@@ -74,6 +74,13 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect((buildLevel(120).hazards ?? []).length).toBeGreaterThan(5);
   });
 
+  it('decoy exits appear only from level 22 onward', () => {
+    for (let n = 6; n < 22; n++) expect((buildLevel(n).fakePortals ?? []).length).toBe(0);
+    let any = false;
+    for (let n = 22; n <= 130 && !any; n++) if ((buildLevel(n).fakePortals ?? []).length > 0) any = true;
+    expect(any).toBe(true);
+  });
+
   it('level 250 is the peaceful finale — no traps', () => {
     const finale = buildLevel(250);
     expect((finale.hazards ?? []).length).toBe(0);
