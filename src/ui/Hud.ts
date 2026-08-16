@@ -18,10 +18,13 @@ export class Hud {
   private pulse?: Phaser.Tweens.Tween;
   private unsub: () => void;
   private heartImages: Phaser.GameObjects.Image[] = [];
+  private prevHealth = 0;
 
   constructor(private scene: Phaser.Scene, private health: HealthSystem, level: number) {
     // Initialize Hud Icons
     HudIcons.init(scene);
+
+    this.prevHealth = health.current;
 
     this.hearts = scene.add
       .text(52, 14, '', { fontFamily: FONT.body, fontSize: '20px', color: hex(COLOR.danger) })
@@ -44,6 +47,18 @@ export class Hud {
   }
 
   private render(current: number, max: number): void {
+    // Spawn broken heart effects if health decreased
+    if (current < this.prevHealth && this.prevHealth > 0) {
+      if (max <= HEART_LIMIT) {
+        for (let i = current; i < this.prevHealth; i++) {
+          this.spawnBrokenHeart(32 + i * 28, 26);
+        }
+      } else {
+        this.spawnBrokenHeart(32, 26);
+      }
+    }
+    this.prevHealth = current;
+
     // Clear old images
     this.heartImages.forEach((img) => img.destroy());
     this.heartImages = [];
@@ -85,6 +100,36 @@ export class Hud {
         ease: 'Sine.inOut',
       });
     }
+  }
+
+  private spawnBrokenHeart(x: number, y: number): void {
+    // Create half-heart sprites
+    const leftHalf = this.scene.add.image(x - 4, y, 'hud-heart-left').setScrollFactor(0).setDepth(910);
+    const rightHalf = this.scene.add.image(x + 4, y, 'hud-heart-right').setScrollFactor(0).setDepth(910);
+
+    // Left half falls left and spins
+    this.scene.tweens.add({
+      targets: leftHalf,
+      x: x - 22,
+      y: y + 42,
+      angle: -60,
+      alpha: 0,
+      duration: 600,
+      ease: 'Cubic.easeIn',
+      onComplete: () => leftHalf.destroy(),
+    });
+
+    // Right half falls right and spins
+    this.scene.tweens.add({
+      targets: rightHalf,
+      x: x + 22,
+      y: y + 42,
+      angle: 60,
+      alpha: 0,
+      duration: 600,
+      ease: 'Cubic.easeIn',
+      onComplete: () => rightHalf.destroy(),
+    });
   }
 
   setLevel(level: number): void {
