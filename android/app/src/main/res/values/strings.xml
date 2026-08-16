@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DEAD END</string>
+    <string name="title_activity_main">DEAD END</string>
+    <string name="package_name">com.ipramking.deadend</string>
+    <string name="custom_url_scheme">com.ipramking.deadend</string>
+</resources>

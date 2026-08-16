@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLOR, FONT, hex, getPaletteColor } from '../core/theme';
 import { getGame } from '../core/GameManager';
-import { makeButton } from '../ui/uiKit';
+import { makeButton, veil } from '../ui/uiKit';
 import { VIEW } from '../core/constants';
 import { bus } from '../core/bus';
 
@@ -18,6 +18,16 @@ export class SettingsScene extends Phaser.Scene {
   }> = [];
 
   private backBtnObj: any = null;
+  private listContainer: Phaser.GameObjects.Container | null = null;
+  private highlightBar: Phaser.GameObjects.Graphics | null = null;
+
+  // Scrolling state
+  private scrollOffset = 0;
+  private maxScroll = 0;
+  private startY = 125;
+  private gap = 52;
+  private minY = 100;
+  private maxY = 445;
 
   constructor() {
     super('Settings');
@@ -28,26 +38,42 @@ export class SettingsScene extends Phaser.Scene {
     this.settings = getGame().save.get().settings;
     this.selectedIndex = 0;
     this.rows = [];
+    this.scrollOffset = 0;
   }
 
   create(): void {
-    const { width, height } = VIEW;
+    const { width } = VIEW;
 
     // FULLY OPAQUE backdrop so the paused caller scene (Menu/Game) is hidden,
     // not bleeding through. Sits behind all settings UI.
-    this.add
-      .rectangle(width / 2, height / 2, width, height, COLOR.bg, 1)
-      .setScrollFactor(0)
-      .setDepth(-100);
+    veil(this, 1.0);
 
-    // Title
-    this.add.text(width / 2, 45, 'SETTINGS', {
+    // Title Header
+    const title = this.add.text(width / 2, 45, 'SETTINGS', {
       fontFamily: FONT.display,
       fontSize: '34px',
       color: hex(getPaletteColor(COLOR.text)),
     })
       .setOrigin(0.5)
       .setLetterSpacing(8);
+
+    // Scale title to fit if screen width is very small
+    const maxTextWidth = width - 40;
+    if (title.width > maxTextWidth) {
+      title.setScale(maxTextWidth / title.width);
+    }
+
+    // Divider line below header
+    const headerLine = this.add.graphics();
+    headerLine.lineStyle(1.5, getPaletteColor(COLOR.surface), 0.8);
+    headerLine.lineBetween(width / 2 - 320, 80, width / 2 + 320, 80);
+
+    // Create the scrollable list container
+    this.listContainer = this.add.container(0, 0);
+
+    // Selected row highlight background bar
+    this.highlightBar = this.add.graphics();
+    this.listContainer.add(this.highlightBar);
 
     const labels = [
       'MASTER VOLUME',
@@ -60,11 +86,8 @@ export class SettingsScene extends Phaser.Scene {
       'TEXT SCALE',
     ];
 
-    const startY = 105;
-    const gap = 38;
-
     labels.forEach((labelStr, i) => {
-      const y = startY + i * gap;
+      const y = this.startY + i * this.gap;
 
       // Label (right-aligned to column separator)
       const label = this.add.text(width / 2 - 40, y, labelStr, {
@@ -101,6 +124,10 @@ export class SettingsScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setInteractive({ useHandCursor: true });
 
+      // Expand mobile touch hit targets programmatically
+      prevBtn.setInteractive(new Phaser.Geom.Rectangle(-16, -14, prevBtn.width + 32, prevBtn.height + 28), Phaser.Geom.Rectangle.Contains);
+      nextBtn.setInteractive(new Phaser.Geom.Rectangle(-16, -14, nextBtn.width + 32, nextBtn.height + 28), Phaser.Geom.Rectangle.Contains);
+
       // Set up click handlers
       prevBtn.on('pointerdown', () => this.adjustSetting(i, -1));
       nextBtn.on('pointerdown', () => this.adjustSetting(i, 1));
@@ -113,11 +140,24 @@ export class SettingsScene extends Phaser.Scene {
         });
       });
 
+      this.listContainer!.add([label, prevBtn, valText, nextBtn]);
       this.rows.push({ label, prevBtn, valText, nextBtn });
     });
 
-    // BACK button at the bottom
-    this.backBtnObj = makeButton(this, width / 2, 465, 'BACK', () => this.goBack());
+    // Viewport Clipping Mask for Settings Rows
+    const maskShape = this.make.graphics({});
+    maskShape.fillStyle(0xffffff);
+    maskShape.fillRect(width / 2 - 340, this.minY, 680, this.maxY - this.minY);
+    const mask = maskShape.createGeometryMask();
+    this.listContainer.setMask(mask);
+
+    // Calculate maximum scroll range
+    const totalListHeight = (labels.length - 1) * this.gap + this.startY - this.minY + 30;
+    const viewportHeight = this.maxY - this.minY;
+    this.maxScroll = Math.max(0, totalListHeight - viewportHeight + 15);
+
+    // BACK button at the bottom (outside the scrollable container)
+    this.backBtnObj = makeButton(this, width / 2, 485, 'BACK', () => this.goBack());
     this.backBtnObj.container.on('pointerover', () => {
       this.selectedIndex = 8;
       this.highlightIndex(8);
@@ -126,14 +166,37 @@ export class SettingsScene extends Phaser.Scene {
     this.refreshRowTexts();
     this.highlightIndex(0);
 
+    // Mouse scroll & drag inputs
+    this.input.on('wheel', (_pointer: any, _gameObjects: any, _dx: number, dy: number) => {
+      this.scrollOffset = Phaser.Math.Clamp(this.scrollOffset + dy * 0.4, 0, this.maxScroll);
+      this.updateScroll();
+    });
+
+    let isDragging = false;
+    this.input.on('pointerdown', () => {
+      isDragging = true;
+    });
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (isDragging && pointer.isDown) {
+        const dy = pointer.y - pointer.prevPosition.y;
+        this.scrollOffset = Phaser.Math.Clamp(this.scrollOffset - dy, 0, this.maxScroll);
+        this.updateScroll();
+      }
+    });
+    this.input.on('pointerup', () => {
+      isDragging = false;
+    });
+
     // Keyboard controls
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         this.selectedIndex = (this.selectedIndex - 1 + 9) % 9;
         this.highlightIndex(this.selectedIndex);
+        this.scrollToRow(this.selectedIndex);
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         this.selectedIndex = (this.selectedIndex + 1) % 9;
         this.highlightIndex(this.selectedIndex);
+        this.scrollToRow(this.selectedIndex);
       } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         if (this.selectedIndex < 8) {
           this.adjustSetting(this.selectedIndex, -1);
@@ -146,7 +209,6 @@ export class SettingsScene extends Phaser.Scene {
         if (this.selectedIndex === 8) {
           this.goBack();
         } else {
-          // For booleans or cycle options, space/enter toggles or cycles
           this.adjustSetting(this.selectedIndex, 1);
         }
       } else if (e.key === 'Escape') {
@@ -155,7 +217,41 @@ export class SettingsScene extends Phaser.Scene {
     });
   }
 
+  private updateScroll() {
+    if (this.listContainer) {
+      this.listContainer.y = -this.scrollOffset;
+    }
+  }
+
+  private scrollToRow(idx: number) {
+    if (idx >= 8) return; // BACK button is static
+
+    const rowY = this.startY + idx * this.gap;
+    const relY = rowY - this.scrollOffset;
+
+    let targetScroll = this.scrollOffset;
+    if (relY < this.minY + 25) {
+      targetScroll = rowY - this.minY - 25;
+    } else if (relY > this.maxY - 25) {
+      targetScroll = rowY - this.maxY + 25;
+    }
+
+    targetScroll = Phaser.Math.Clamp(targetScroll, 0, this.maxScroll);
+
+    if (targetScroll !== this.scrollOffset) {
+      this.tweens.add({
+        targets: this,
+        scrollOffset: targetScroll,
+        duration: 150,
+        ease: 'Sine.easeOut',
+        onUpdate: () => this.updateScroll()
+      });
+    }
+  }
+
   private highlightIndex(idx: number): void {
+    const { width } = VIEW;
+
     // Normal rows
     this.rows.forEach((row, i) => {
       const active = i === idx;
@@ -166,14 +262,29 @@ export class SettingsScene extends Phaser.Scene {
       row.label.setScale(active ? 1.05 : 1);
     });
 
+    // Draw active row highlight background bar
+    if (this.highlightBar) {
+      this.highlightBar.clear();
+      if (idx < 8) {
+        const rowY = this.startY + idx * this.gap;
+        
+        // Dynamic colorblind tinting on selection bar outline
+        const highlightColor = getPaletteColor(COLOR.surface);
+        const outlineColor = getPaletteColor(COLOR.interactive);
+
+        this.highlightBar.fillStyle(highlightColor, 0.35);
+        this.highlightBar.lineStyle(1.5, outlineColor, 0.8);
+        this.highlightBar.fillRoundedRect(width / 2 - 330, rowY - 22, 660, 44, 4);
+        this.highlightBar.strokeRoundedRect(width / 2 - 330, rowY - 22, 660, 44, 4);
+      }
+    }
+
     // BACK button
     if (this.backBtnObj) {
-      this.backBtnObj.setEnabled(true); // reset
+      this.backBtnObj.setEnabled(true);
       if (idx === 8) {
-        // highlight state
         this.backBtnObj.container.emit('pointerover');
       } else {
-        // idle state
         this.backBtnObj.container.emit('pointerout');
       }
     }
@@ -209,7 +320,7 @@ export class SettingsScene extends Phaser.Scene {
     this.refreshRowTexts();
     this.highlightIndex(index);
 
-    // Dynamic haptic click if enabled
+    // Dynamic haptic click
     if (settings.haptics && window.navigator.vibrate) {
       window.navigator.vibrate(12);
     }
