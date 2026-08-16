@@ -53,6 +53,22 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect(any).toBe(true);
   });
 
+  it('terrain turns against you: crushing walls + treacherous floor, still beatable', () => {
+    let wall = false, floor = false;
+    for (let n = 96; n <= 200; n++) {
+      const d = buildLevel(n);
+      for (const h of d.hazards ?? []) {
+        if (h.kind === 'crusher' && h.axis === 'x') wall = true;       // a sideways crushing wall
+        if (h.kind === 'zone' && h.trigger === 'idle') floor = true;   // safe floor that bites if you loiter
+      }
+      // Whatever the terrain throws, the exit stays reachable.
+      expect(portalReachable(d)).toBe(true);
+      if (wall && floor) break;
+    }
+    expect(wall).toBe(true);
+    expect(floor).toBe(true);
+  });
+
   it('late levels form trap COMBINATIONS (coordinated clusters), still beatable', () => {
     let clustered = false;
     for (let n = 85; n <= 200 && !clustered; n++) {
