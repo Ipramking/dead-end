@@ -309,6 +309,13 @@ class CharacterSkin {
       drawBaseBody(cx, cy + 3, 24, 20);
     }
 
+    // CRITICAL: register the nine 32×32 sub-frames, otherwise the sprite
+    // shows the WHOLE 288px sheet at once (a static row of characters) and
+    // generateFrameNumbers finds nothing to animate.
+    for (let i = 0; i < 9; i++) {
+      canvas.add(i, 0, i * 32, 0, 32, 32);
+    }
+
     canvas.refresh();
   }
 
