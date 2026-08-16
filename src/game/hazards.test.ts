@@ -54,6 +54,15 @@ describe('deceptive hazards (design §5) — same look, different rules', () => 
     expect(h.hits(b)).toBe(true);
   });
 
+  it('a laser is lethal only while its beam is on', () => {
+    const h = new Hazard({ kind: 'laser', x: 5, y: 8, w: 1, h: 4, onTime: 0.5, offTime: 0.5, phase: 0 });
+    const b = new PhysicsBody(5 * TILE + 2, 9 * TILE, 22, 30); // inside the beam
+    h.update(0.01, b);
+    expect(h.hits(b)).toBe(true); // beam on at t≈0
+    for (let i = 0; i < 60; i++) h.update(0.01, b); // advance ~0.6s → off window
+    expect(h.isLethalNow()).toBe(false);
+  });
+
   it('a conditional hazard is lethal only while its channel matches', () => {
     const channels: Record<string, boolean> = { trap: false };
     const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, channel: 'trap' });

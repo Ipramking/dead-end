@@ -23,7 +23,7 @@ import { TILE } from '../core/constants';
 import type { PhysicsBody } from '../physics/PhysicsBody';
 import type { DeathCause } from '../core/types';
 
-export type HazardKind = 'spike' | 'blade' | 'zone';
+export type HazardKind = 'spike' | 'blade' | 'zone' | 'laser';
 
 export interface HazardSpec {
   kind: HazardKind;
@@ -51,6 +51,11 @@ export interface HazardSpec {
   range?: number; // tiles
   speed?: number; // px/s
   rotate?: boolean;
+
+  // laser blink cycle (seconds)
+  onTime?: number;
+  offTime?: number;
+  phase?: number;
 }
 
 export class Hazard {
@@ -71,11 +76,18 @@ export class Hazard {
   private channels?: Record<string, boolean>;
   gfx?: Phaser.GameObjects.Graphics;
 
+  private readonly onTime: number;
+  private readonly offTime: number;
+  private readonly lphase: number;
+
   constructor(spec: HazardSpec) {
     this.spec = spec;
     this.kind = spec.kind;
+    this.onTime = spec.onTime ?? 1.1;
+    this.offTime = spec.offTime ?? 1.0;
+    this.lphase = spec.phase ?? 0;
     const dw = spec.kind === 'blade' ? 1.2 : 1;
-    const dh = spec.kind === 'spike' ? 0.6 : spec.kind === 'blade' ? 1.2 : 1;
+    const dh = spec.kind === 'spike' ? 0.6 : spec.kind === 'blade' ? 1.2 : spec.kind === 'laser' ? 4 : 1;
     this.w = (spec.w ?? dw) * TILE;
     this.h = (spec.h ?? dh) * TILE;
     this.x = spec.x * TILE;
@@ -131,8 +143,15 @@ export class Hazard {
     return true;
   }
 
+  private laserOn(): boolean {
+    const cyc = this.onTime + this.offTime;
+    const p = (((this.t + this.lphase) % cyc) + cyc) % cyc;
+    return p < this.onTime;
+  }
+
   isLethalNow(): boolean {
     if (this.spec.harmless) return false;
+    if (this.kind === 'laser' && !this.laserOn()) return false;
     if (!this.armed) return false;
     if (this.retracted) return false;
     if (this.spec.channel) {
@@ -183,6 +202,23 @@ export class Hazard {
 
     // Fake hazards read a touch dimmer — a *possible* subtle tell (design §14).
     const alpha = this.spec.harmless ? 0.72 : 1;
+
+    if (this.kind === 'laser') {
+      const on = this.laserOn();
+      // Emitters at each end always visible; the beam pulses lethal.
+      g.fillStyle(0x2b2f3e, 1);
+      g.fillRect(this.x - 1, this.y - 3, this.w + 2, 3);
+      g.fillRect(this.x - 1, this.bottom, this.w + 2, 3);
+      g.fillStyle(this.color, on ? 0.85 : 0.16);
+      g.fillRect(this.x, this.y, this.w, this.h);
+      if (on) {
+        g.fillStyle(0xffffff, 0.55);
+        const vertical = this.h >= this.w;
+        if (vertical) g.fillRect(this.x + this.w / 2 - 1, this.y, 2, this.h);
+        else g.fillRect(this.x, this.y + this.h / 2 - 1, this.w, 2);
+      }
+      return;
+    }
 
     if (this.kind === 'spike') {
       g.fillStyle(this.color, alpha);

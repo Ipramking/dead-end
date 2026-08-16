@@ -127,9 +127,12 @@ export function buildLevel(n: number): LevelData {
 function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: number, rng: () => number): void {
   if (gap < 2) return;
   const r = rng();
-  if (plan.mechanics.movers && r < 0.4) {
+  if (plan.mechanics.movers && r < 0.35) {
     b.dynamic({ type: 'mover', x: mx, y: y + 1, w: 2, h: 0.5, axis: 'x', range: gap, speed: 70 });
-  } else if (plan.mechanics.invisible && r < 0.6) {
+  } else if (plan.mechanics.falling && r < 0.6) {
+    // A crumbling bridge — cross before it drops (the gap is jumpable anyway).
+    b.dynamic({ type: 'falling', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5, breakDelay: 0.5, respawn: 2 });
+  } else if (plan.mechanics.invisible && r < 0.75) {
     // An invisible bridge — the gap is crossable if you dare walk it (§4).
     b.dynamic({ type: 'ghost', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5 });
   }
@@ -139,9 +142,12 @@ function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: 
 function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: () => number): void {
   const m = plan.mechanics;
   const roll = rng();
-  if (m.blades && roll < 0.12) {
+  if (m.lasers && roll < 0.08) {
+    // A vertical beam over the path — cross it on the off-beat (timing).
+    b.hazard({ kind: 'laser', x, y: y - 3, w: 1, h: 4, onTime: 1.0, offTime: 1.1, phase: rng() });
+  } else if (m.blades && roll < 0.18) {
     b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 200 });
-  } else if (m.fakes && roll < 0.32) {
+  } else if (m.fakes && roll < 0.36) {
     b.spike(x, y, { harmless: true }); // looks deadly, isn't
   } else if (m.hidden && roll < 0.46) {
     b.spike(x, y, { hiddenUntilNear: true });
