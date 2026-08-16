@@ -33,6 +33,8 @@ export interface LevelMechanics {
   lasers: boolean;     // toggling laser beams (timing)
   projectiles: boolean;// turrets that fire timed projectiles
   crushers: boolean;   // slamming crusher blocks
+  walls: boolean;      // crushing WALLS that sweep sideways across the path
+  treacherousFloor: boolean; // safe-looking floor that turns deadly if you loiter
   triggered: boolean;  // traps that spring from what you DO (dawdle / sprint)
   combos: boolean;     // deliberately coordinated trap PAIRS (timing set-pieces)
   fakePortal: boolean; // a decoy exit somewhere on the path
@@ -108,6 +110,8 @@ export function planFor(n: number): LevelPlan {
     lasers: level >= 53,
     projectiles: level >= 43,
     crushers: level >= 106,
+    walls: level >= 96,
+    treacherousFloor: level >= 60,
     triggered: level >= 48,
     combos: level >= 85,
     fakePortal: level >= 22,

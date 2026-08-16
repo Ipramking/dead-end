@@ -242,27 +242,36 @@ function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: ()
   if (m.crushers && roll < 0.05) {
     // A block that slams down onto the path — pass under on the up-beat.
     b.hazard({ kind: 'crusher', x: x - 1, y: y - 4, w: 2, h: 2, axis: 'y', range: 3, speed: 170 });
-  } else if (m.projectiles && roll < 0.1) {
+  } else if (m.walls && roll < 0.09) {
+    // A crushing WALL that sweeps sideways across the path — wait for it to
+    // slide to the far end, then slip past on the open beat. (A hazard, so it
+    // never blocks the guaranteed spine — you time it.)
+    b.hazard({ kind: 'crusher', x: x - 2, y: y - 2, w: 1.2, h: 3, axis: 'x', range: 4, speed: 150 });
+  } else if (m.treacherousFloor && roll < 0.13) {
+    // Safe-LOOKING floor: an invisible kill zone at your feet that arms only if
+    // you loiter. Keep moving and it never fires — dawdle and the ground bites.
+    b.hazard({ kind: 'zone', x, y, w: 1, h: 1, trigger: 'idle', triggerIdle: 1.1 });
+  } else if (m.projectiles && roll < 0.17) {
     // A turret raining timed shots down the column — cross between them.
     b.hazard({ kind: 'shooter', x, y: y - 4, w: 1, h: 1, dirX: 0, dirY: 1, interval: 1.4, speed: 150 });
-  } else if (m.lasers && roll < 0.16) {
+  } else if (m.lasers && roll < 0.23) {
     // A vertical beam over the path — cross it on the off-beat (timing).
     b.hazard({ kind: 'laser', x, y: y - 3, w: 1, h: 4, onTime: 1.0, offTime: 1.1, phase: rng() });
-  } else if (m.blades && roll < 0.24) {
+  } else if (m.blades && roll < 0.31) {
     b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 200 });
-  } else if (m.triggered && roll < 0.3) {
+  } else if (m.triggered && roll < 0.37) {
     // A spike that sits inert on the path and springs from what you DO:
     // dawdling (idle) or sprinting through (speed). Either is beatable by
     // simply moving at a steady pace — it never blocks the guaranteed spine.
     const trigger = rng() < 0.5 ? 'idle' : 'speed';
     b.spike(x, y, { trigger });
-  } else if (m.fakes && roll < 0.42) {
+  } else if (m.fakes && roll < 0.52) {
     b.spike(x, y, { harmless: true }); // looks deadly, isn't
-  } else if (m.hidden && roll < 0.46) {
+  } else if (m.hidden && roll < 0.57) {
     b.spike(x, y, { hiddenUntilNear: true });
-  } else if (m.delayed && roll < 0.56) {
+  } else if (m.delayed && roll < 0.67) {
     b.spike(x, y, { armAfterPass: true }); // safe going, deadly returning
-  } else if (m.safeLand && roll < 0.62) {
+  } else if (m.safeLand && roll < 0.73) {
     b.spike(x, y, { landable: true });
   } else {
     b.spike(x, y); // a normal spike — hop it
