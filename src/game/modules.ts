@@ -18,6 +18,8 @@ export class GridBuilder {
   readonly switches: SwitchSpec[] = [];
   readonly teleporters: TeleporterSpec[] = [];
   readonly fakePortals: Array<{ x: number; y: number }> = [];
+  readonly checkpoints: Array<{ x: number; y: number }> = [];
+  readonly fakeCheckpoints: Array<{ x: number; y: number }> = [];
 
   constructor(readonly cols: number, readonly rows: number) {
     this.grid = Array.from({ length: rows }, () => Array<string>(cols).fill('.'));
@@ -75,6 +77,8 @@ export class GridBuilder {
   teleporter(spec: TeleporterSpec): void { this.teleporters.push(spec); }
 
   fakePortal(x: number, y: number): void { this.fakePortals.push({ x, y }); }
+  checkpoint(x: number, y: number): void { this.checkpoints.push({ x, y }); }
+  fakeCheckpoint(x: number, y: number): void { this.fakeCheckpoints.push({ x, y }); }
 
   toLevelData(id: number, name: string, world = 1): LevelData {
     return {
@@ -87,6 +91,8 @@ export class GridBuilder {
       switches: this.switches,
       teleporters: this.teleporters,
       fakePortals: this.fakePortals,
+      checkpoints: this.checkpoints,
+      fakeCheckpoints: this.fakeCheckpoints,
     };
   }
 }

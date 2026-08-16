@@ -32,6 +32,8 @@ export interface LevelMechanics {
   projectiles: boolean;// turrets that fire timed projectiles
   crushers: boolean;   // slamming crusher blocks
   fakePortal: boolean; // a decoy exit somewhere on the path
+  checkpoints: boolean;// mid-level respawn flags
+  fakeCheckpoint: boolean; // a decoy checkpoint
 }
 
 export interface LevelPlan {
@@ -84,6 +86,8 @@ export function planFor(n: number): LevelPlan {
     projectiles: level >= 43,
     crushers: level >= 106,
     fakePortal: level >= 22,
+    checkpoints: level >= 40,
+    fakeCheckpoint: level >= 57,
   };
 
   let special: LevelPlan['special'];

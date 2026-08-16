@@ -41,6 +41,11 @@ export class Level implements SolidGrid {
   readonly teleporters: TeleporterSpec[] = [];
   /** Decoy exits that look real but don't complete the level (§7). */
   readonly fakePortals: Pt[] = [];
+  /** Mid-level checkpoints (§4) and their decoys (§7). */
+  readonly checkpoints: Pt[] = [];
+  readonly fakeCheckpoints: Pt[] = [];
+  private activeCp: Pt | null = null;
+  private cpGfx?: Phaser.GameObjects.Graphics;
   private switchGfx?: Phaser.GameObjects.Graphics;
   private portalView?: Phaser.GameObjects.Container;
 
@@ -65,15 +70,41 @@ export class Level implements SolidGrid {
       this.hazards.push(h);
     }
     for (const p of data.fakePortals ?? []) this.fakePortals.push({ x: p.x, y: p.y });
+    for (const p of data.checkpoints ?? []) this.checkpoints.push({ x: p.x, y: p.y });
+    for (const p of data.fakeCheckpoints ?? []) this.fakeCheckpoints.push({ x: p.x, y: p.y });
+  }
+
+  private touchingTile(body: PhysicsBody, p: Pt): boolean {
+    const dx = body.centerX - (p.x * TILE + TILE / 2);
+    const dy = body.centerY - (p.y * TILE + TILE / 2);
+    return Math.hypot(dx, dy) < TILE * 0.8;
   }
 
   /** Index of a fake portal the body is touching, or -1. */
   fakePortalAt(body: PhysicsBody): number {
-    return this.fakePortals.findIndex((p) => {
-      const dx = body.centerX - (p.x * TILE + TILE / 2);
-      const dy = body.centerY - (p.y * TILE + TILE / 2);
-      return Math.hypot(dx, dy) < TILE * 0.8;
-    });
+    return this.fakePortals.findIndex((p) => this.touchingTile(body, p));
+  }
+
+  // ── checkpoints (§4, §7) ──────────────────────────────────
+  checkpointAt(body: PhysicsBody): number {
+    return this.checkpoints.findIndex((p) => this.touchingTile(body, p));
+  }
+
+  fakeCheckpointAt(body: PhysicsBody): number {
+    return this.fakeCheckpoints.findIndex((p) => this.touchingTile(body, p));
+  }
+
+  /** Make a reached checkpoint the new respawn point. */
+  activateCheckpoint(i: number): void {
+    const c = this.checkpoints[i];
+    if (!c) return;
+    this.activeCp = { x: c.x * TILE + TILE / 2, y: c.y * TILE + TILE / 2 };
+    this.cpGfx?.setData('active', i);
+  }
+
+  /** Where to put the player on a normal (heart-losing) respawn. */
+  respawnPoint(): Pt {
+    return this.activeCp ?? this.spawn;
   }
 
   private projectiles: Projectile[] = [];
@@ -243,7 +274,26 @@ export class Level implements SolidGrid {
     for (const h of this.hazards) h.draw(scene, this.biome.spike);
     this.projGfx = scene.add.graphics().setDepth(5);
     this.drawFakePortals(scene);
+    this.cpGfx = scene.add.graphics().setDepth(3);
+    this.drawCheckpoints();
     this.portalView = this.drawPortal(scene);
+  }
+
+  private drawCheckpoints(): void {
+    const g = this.cpGfx;
+    if (!g) return;
+    g.clear();
+    // Real + fake look identical — a small flag on a pole (design §10).
+    const flag = (p: Pt) => {
+      const px = p.x * TILE + TILE / 2;
+      const py = p.y * TILE + TILE;
+      g.fillStyle(this.biome.platformShadow, 1);
+      g.fillRect(px - 1, py - TILE, 2, TILE); // pole
+      g.fillStyle(this.biome.portal, 0.9);
+      g.fillTriangle(px + 1, py - TILE, px + 1, py - TILE + 9, px + 12, py - TILE + 4);
+    };
+    for (const p of this.checkpoints) flag(p);
+    for (const p of this.fakeCheckpoints) flag(p);
   }
 
   private drawFakePortals(scene: Phaser.Scene): void {
