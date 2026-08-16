@@ -10,15 +10,23 @@ export interface HealthBand {
   maxHealth: number;
 }
 
+// Milestone-based scaling across the 250-level campaign. More health gives
+// room for damage / massive / instant-death traps to coexist — it does NOT
+// make every hit survivable (instant-death zones still exist).
 export const HEALTH_BANDS: HealthBand[] = [
-  { fromLevel: 1, toLevel: 5, maxHealth: 3 },
-  { fromLevel: 6, toLevel: 10, maxHealth: 4 },
-  { fromLevel: 11, toLevel: 20, maxHealth: 5 },
-  { fromLevel: 21, toLevel: 35, maxHealth: 6 },
-  { fromLevel: 36, toLevel: 50, maxHealth: 7 },
-  { fromLevel: 51, toLevel: 70, maxHealth: 8 },
-  { fromLevel: 71, toLevel: 100, maxHealth: 10 },
-  { fromLevel: 101, toLevel: Infinity, maxHealth: 12 },
+  { fromLevel: 1, toLevel: 10, maxHealth: 3 },
+  { fromLevel: 11, toLevel: 20, maxHealth: 4 },
+  { fromLevel: 21, toLevel: 30, maxHealth: 5 },
+  { fromLevel: 31, toLevel: 50, maxHealth: 6 },
+  { fromLevel: 51, toLevel: 75, maxHealth: 7 },
+  { fromLevel: 76, toLevel: 100, maxHealth: 8 },
+  { fromLevel: 101, toLevel: 125, maxHealth: 10 },
+  { fromLevel: 126, toLevel: 150, maxHealth: 12 },
+  { fromLevel: 151, toLevel: 175, maxHealth: 14 },
+  { fromLevel: 176, toLevel: 200, maxHealth: 16 },
+  { fromLevel: 201, toLevel: 225, maxHealth: 18 },
+  { fromLevel: 226, toLevel: 249, maxHealth: 20 },
+  { fromLevel: 250, toLevel: Infinity, maxHealth: 25 },
 ];
 
 /** Max health for a given 1-based level. */

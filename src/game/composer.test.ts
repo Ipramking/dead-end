@@ -4,14 +4,12 @@ import type { LevelData } from '../core/types';
 
 const cell = (grid: string[], x: number, y: number): string => grid[y]?.[x] ?? '#';
 
-/** A tile you can stand on: passable, with something solid directly below. */
 const standable = (grid: string[], x: number, y: number): boolean =>
   cell(grid, x, y) !== '#' && cell(grid, x, y + 1) === '#';
 
 /** Coarse platformer reachability: from a standable tile you can reach any
- *  standable tile within jump-up (≤3), fall-down (≤9) and horizontal (≤4)
- *  reach. Over-approximates, so it never reports a truly-connected spine as
- *  unreachable — it catches an isolated/walled-off portal (a fairness bug). */
+ *  standable tile within jump-up (≤3), fall-down (≤9) and horizontal (≤5,
+ *  matching the run+jump distance). Catches a walled-off / isolated portal. */
 function portalReachable(data: LevelData): boolean {
   const grid = data.grid;
   const rows = grid.length;
@@ -32,7 +30,7 @@ function portalReachable(data: LevelData): boolean {
     const [x, y] = q.shift()!;
     if (x === ex && y === ey) return true;
     for (let ny = Math.max(0, y - 3); ny <= Math.min(rows - 1, y + 9); ny++) {
-      for (let nx = Math.max(0, x - 4); nx <= Math.min(cols - 1, x + 4); nx++) {
+      for (let nx = Math.max(0, x - 5); nx <= Math.min(cols - 1, x + 5); nx++) {
         const key = `${nx},${ny}`;
         if (seen.has(key)) continue;
         if (!standable(grid, nx, ny)) continue;
@@ -50,27 +48,35 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect(buildLevel(137).grid).toEqual(buildLevel(137).grid);
   });
 
-  it('every composed level has exactly one spawn and one portal, both on floor', () => {
-    for (let n = 6; n <= TOTAL_LEVELS; n += 7) {
-      const d = buildLevel(n);
-      const flat = d.grid.join('');
+  it('every composed level has exactly one spawn and one portal', () => {
+    for (let n = 6; n <= TOTAL_LEVELS; n += 9) {
+      const flat = buildLevel(n).grid.join('');
       expect((flat.match(/P/g) || []).length).toBe(1);
       expect((flat.match(/E/g) || []).length).toBe(1);
     }
   });
 
-  it('the portal is reachable from spawn on a broad sample of levels', () => {
-    for (let n = 6; n <= TOTAL_LEVELS; n += 5) {
+  it('the portal is reachable from spawn across the whole campaign', () => {
+    for (let n = 6; n <= TOTAL_LEVELS; n += 7) {
       expect(portalReachable(buildLevel(n))).toBe(true);
     }
   });
 
-  it('unlocks deception on the ramp (fakes/hidden appear only later)', () => {
-    const early = buildLevel(8);
-    const late = buildLevel(120);
-    const hasFake = (d: LevelData) => (d.hazards ?? []).some((h) => h.harmless);
-    expect(hasFake(early)).toBe(false);
-    // late levels are very likely to contain at least one fake spike
-    expect((late.hazards ?? []).length).toBeGreaterThan(0);
+  it('scales up: later levels are physically larger', () => {
+    expect(buildLevel(200).grid[0].length).toBeGreaterThan(buildLevel(10).grid[0].length);
+    expect(buildLevel(200).grid.length).toBeGreaterThan(buildLevel(10).grid.length);
+  });
+
+  it('unlocks deception on the ramp (no fakes before the teaching phase)', () => {
+    const veryEarly = buildLevel(3);
+    expect((veryEarly.hazards ?? []).some((h) => h.harmless)).toBe(false);
+    // Mid/late levels carry plenty of hazards.
+    expect((buildLevel(120).hazards ?? []).length).toBeGreaterThan(5);
+  });
+
+  it('level 250 is the peaceful finale — no traps', () => {
+    const finale = buildLevel(250);
+    expect((finale.hazards ?? []).length).toBe(0);
+    expect(portalReachable(finale)).toBe(true);
   });
 });

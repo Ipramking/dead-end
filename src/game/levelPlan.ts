@@ -1,0 +1,94 @@
+// ─────────────────────────────────────────────────────────────
+// LEVEL PLAN  (the 250-level progression as DATA, not 250 scenes)
+// planFor(n) turns a level number into the parameters the composer uses:
+// how big, how long, how many traps, which mechanics are unlocked, how
+// non-linear, and whether it's a special beat. This encodes the design's
+// phase structure and difficulty curve so the whole campaign is tuned in
+// one readable place.
+//
+// Phases:
+//   1–29   teach movement + the visual language (no questions yet)
+//   30     first contact — the game starts talking (awareness gate)
+//   30–60  deceptive interactions + choice consequences
+//   61–100 the game learns your habits
+//   101–150 layered deception, multi-directional structures
+//   151–200 extreme combinations, aggressive interaction
+//   201–240 player-specific trolling + final gauntlet
+//   241–249 the end approaches
+//   250    the conclusion (peaceful → victory → the reset)
+// ─────────────────────────────────────────────────────────────
+
+export interface LevelMechanics {
+  fakes: boolean;      // fake (harmless) spikes — deception, from the teaching phase
+  safeLand: boolean;   // safe-to-land spikes
+  hidden: boolean;     // spikes that appear late
+  delayed: boolean;    // spikes that arm after you pass (backtrack traps)
+  movers: boolean;     // moving platforms ferrying gaps
+  blades: boolean;     // rotating blades
+  invisible: boolean;  // invisible (ghost) bridges over gaps
+}
+
+export interface LevelPlan {
+  level: number;
+  cols: number;        // grid width  (tiles) — bigger = longer / more screens
+  rows: number;        // grid height (tiles)
+  pathLength: number;  // how many path segments to lay (traversal length)
+  trapTarget: number;  // desired number of hazards
+  gapMax: number;      // widest jumpable gap
+  nonlinearity: number; // 0..1 — how much the path goes up/down/backtracks
+  mechanics: LevelMechanics;
+  /** Special beats the composer renders differently. */
+  special?: 'peaceful' | 'wall';
+  /** 1..10 rough difficulty for tuning / display. */
+  difficulty: number;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** The "wall" milestone levels — big skill checks (design). */
+const WALLS = new Set([30, 50, 60, 100, 120, 150, 200, 220, 225, 240]);
+
+export function planFor(n: number): LevelPlan {
+  const level = clamp(Math.round(n), 1, 250);
+  const t = level / 250; // 0..1 overall progress
+
+  // Size grows with progression so later levels span multiple screens.
+  let cols = Math.round(clamp(40 + level * 0.55, 40, 150));
+  let rows = Math.round(clamp(20 + level * 0.09, 20, 42));
+
+  // Traversal length + trap density follow the design's curves.
+  let pathLength = Math.round(clamp(28 + level * 1.9, 28, 520));
+  let trapTarget = Math.round(clamp(3 + level * 0.26, 3, 65));
+
+  const nonlinearity = clamp((level - 8) / 160, 0.05, 0.9);
+  const gapMax = level < 10 ? 1 : level < 40 ? 2 : level < 120 ? 3 : 4;
+
+  // Mechanics unlock roughly where the design introduces them.
+  const mechanics: LevelMechanics = {
+    safeLand: level >= 8,
+    fakes: level >= 8,       // deception can teach before questions do
+    movers: level >= 13,
+    blades: level >= 16,
+    hidden: level >= 35,
+    delayed: level >= 41,
+    invisible: level >= 63,
+  };
+
+  let special: LevelPlan['special'];
+  if (WALLS.has(level)) {
+    special = 'wall';
+    pathLength = Math.round(pathLength * 1.4);
+    trapTarget = Math.round(trapTarget * 1.25);
+    cols = Math.round(clamp(cols * 1.2, 40, 180));
+  }
+  if (level === 250) {
+    special = 'peaceful';
+    pathLength = 260;
+    trapTarget = 0;
+    cols = 150;
+    rows = 22;
+  }
+
+  const difficulty = clamp(1 + Math.round(t * 9), 1, 10);
+  return { level, cols, rows, pathLength, trapTarget, gapMax, nonlinearity, mechanics, special, difficulty };
+}
