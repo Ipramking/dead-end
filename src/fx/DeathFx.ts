@@ -102,9 +102,15 @@ class DeathFx {
 
     try {
       scene.scene.pause();
+      // Resume via a BROWSER timer (setTimeout keeps running while the scene
+      // is paused). Critically, a paused scene reports isActive() === false,
+      // so we must NOT gate the resume on isActive() or the game freezes
+      // forever on death. Just resume if the scene is still paused.
       setTimeout(() => {
-        if (scene && scene.sys && scene.sys.isActive()) {
-          scene.scene.resume();
+        try {
+          if (scene && scene.scene && scene.scene.isPaused()) scene.scene.resume();
+        } catch {
+          /* scene gone — nothing to resume */
         }
       }, 70); // 70ms frame freeze on death for impact juice
     } catch (e) {
