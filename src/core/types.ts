@@ -69,6 +69,9 @@ export interface GameSettings {
   screenShake: boolean;
   reducedMotion: boolean;
   haptics: boolean;
+  // Accessibility (wired by the Settings screen / Antigravity).
+  colorblind: 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+  textScale: number; // 1 = default UI text size
 }
 
 /** How the player last died — drives death message/animation variety (§30). */

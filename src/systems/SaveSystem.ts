@@ -23,6 +23,8 @@ function defaultSettings(): GameSettings {
     screenShake: true,
     reducedMotion: false,
     haptics: true,
+    colorblind: 'none',
+    textScale: 1,
   };
 }
 
