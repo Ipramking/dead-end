@@ -106,6 +106,19 @@ describe('dynamic terrain', () => {
     expect(passed).toBe(true);
   });
 
+  it('a falling platform drops away after you linger, then returns', () => {
+    const world = new PhysicsWorld(empty);
+    const f = new DynamicObject({ type: 'falling', x: 5, y: 10, w: 3, h: 0.5, breakDelay: 0.3, respawn: 0.5 });
+    world.dynamics = [f];
+    const body = new PhysicsBody(5 * TILE + 12, 10 * TILE - 30, 22, 30);
+    stepBoth(world, body, f, 8);
+    expect(body.onGround).toBe(true);
+    stepBoth(world, body, f, 60); // linger → it drops and we fall
+    expect(f.isSolidNow()).toBe(false);
+    for (let i = 0; i < 90; i++) f.update(PHYSICS.fixedDt);
+    expect(f.isSolidNow()).toBe(true); // respawned
+  });
+
   it('crumbles a breakable platform after you linger, then it returns', () => {
     const world = new PhysicsWorld(empty);
     const b = new DynamicObject({ type: 'breakable', x: 5, y: 10, w: 3, h: 0.5, breakDelay: 0.3, respawn: 0.5 });

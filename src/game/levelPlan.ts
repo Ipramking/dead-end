@@ -27,6 +27,8 @@ export interface LevelMechanics {
   blades: boolean;     // rotating blades
   invisible: boolean;  // invisible (ghost) bridges over gaps
   oneway: boolean;     // one-way platforms (jump up through, land on top)
+  falling: boolean;    // platforms that drop away shortly after you stand
+  lasers: boolean;     // toggling laser beams (timing)
 }
 
 export interface LevelPlan {
@@ -74,6 +76,8 @@ export function planFor(n: number): LevelPlan {
     delayed: level >= 41,
     invisible: level >= 63,
     oneway: level >= 25,
+    falling: level >= 14,
+    lasers: level >= 53,
   };
 
   let special: LevelPlan['special'];

@@ -18,8 +18,9 @@ import type { Biome } from './biomes';
 
 // mover: solid, slides · fake: looks solid, isn't · vanish: blinks solid
 // breakable: crumbles when stood on · door: channel-toggled · ghost: solid
-// but INVISIBLE · oneway: solid only from above (jump up through, land on top)
-export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door' | 'ghost' | 'oneway';
+// but INVISIBLE · oneway: solid only from above · falling: drops away shortly
+// after you stand on it, then respawns
+export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door' | 'ghost' | 'oneway' | 'falling';
 
 export interface DynamicSpec {
   type: DynType;
@@ -100,6 +101,10 @@ export class DynamicObject {
   private respawnTimer = 0;
   private stoodThisStep = false;
 
+  // falling platform
+  private fell = false;
+  private fallOffset = 0;
+
   // door
   private readonly channel?: string;
   private readonly openWhen: boolean;
@@ -156,6 +161,7 @@ export class DynamicObject {
       case 'door': return !this.doorOpen();
       case 'ghost': return true; // solid but invisible
       case 'oneway': return true; // physics resolves it one-directionally
+      case 'falling': return !this.fell;
       default: return true; // mover
     }
   }
@@ -203,6 +209,22 @@ export class DynamicObject {
         }
       } else if (this.breakTimer > 0) {
         // Recover a little if you step off before it goes.
+        this.breakTimer = Math.max(0, this.breakTimer - dt * 0.5);
+      }
+    }
+
+    if (this.type === 'falling') {
+      if (this.fell) {
+        this.fallOffset += 340 * dt; // drop away
+        this.y = this.baseY + this.fallOffset;
+        this.respawnTimer -= dt;
+        if (this.respawnTimer <= 0) {
+          this.fell = false; this.fallOffset = 0; this.y = this.baseY; this.breakTimer = 0;
+        }
+      } else if (this.stoodThisStep) {
+        this.breakTimer += dt;
+        if (this.breakTimer >= this.breakDelay) { this.fell = true; this.respawnTimer = this.respawn; }
+      } else if (this.breakTimer > 0) {
         this.breakTimer = Math.max(0, this.breakTimer - dt * 0.5);
       }
     }
@@ -261,6 +283,16 @@ export class DynamicObject {
 
     if (this.type === 'door') {
       this.drawDoor(g);
+      return;
+    }
+
+    if (this.type === 'falling') {
+      if (this.fallOffset > TILE * 3) return; // gone
+      const a = this.fell ? 0.6 : 1;
+      g.fillStyle(this._fill, a);
+      g.fillRoundedRect(this.x, this.y, this.w, this.h, 4);
+      g.fillStyle(0xffa800, 0.9 * a); // warning top = "this won't hold"
+      g.fillRoundedRect(this.x, this.y, this.w, Math.min(5, this.h), 3);
       return;
     }
 
