@@ -60,7 +60,7 @@ export function planFor(n: number): LevelPlan {
   let pathLength = Math.round(clamp(28 + level * 1.9, 28, 520));
   let trapTarget = Math.round(clamp(3 + level * 0.26, 3, 65));
 
-  const nonlinearity = clamp((level - 8) / 160, 0.05, 0.9);
+  let nonlinearity = clamp((level - 8) / 160, 0.05, 0.9);
   const gapMax = level < 10 ? 1 : level < 40 ? 2 : level < 120 ? 3 : 4;
 
   // Mechanics unlock roughly where the design introduces them.
@@ -76,10 +76,13 @@ export function planFor(n: number): LevelPlan {
 
   let special: LevelPlan['special'];
   if (WALLS.has(level)) {
+    // The big milestone skill-checks: longer, denser, more multi-directional.
     special = 'wall';
-    pathLength = Math.round(pathLength * 1.4);
-    trapTarget = Math.round(trapTarget * 1.25);
-    cols = Math.round(clamp(cols * 1.2, 40, 180));
+    pathLength = Math.round(pathLength * 1.5);
+    trapTarget = Math.round(trapTarget * 1.3);
+    cols = Math.round(clamp(cols * 1.25, 40, 180));
+    rows = Math.round(clamp(rows + 4, 20, 46));
+    nonlinearity = clamp(nonlinearity + 0.2, 0.3, 0.95);
   }
   if (level === 250) {
     special = 'peaceful';
