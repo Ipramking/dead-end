@@ -182,11 +182,13 @@ class AudioSystem {
       const chordRoots = [220.0, 174.61, 261.63, 196.0]; // A3, F3, C4, G3
       const root = chordRoots[chordIndex];
 
-      // Pad chord (long soft notes)
+      // Pad chord (long soft notes) - escalates from soft sines to triangles
       if (step % 4 === 0) {
-        this.playMusicNote(root, time, 1.2, 'sine', 0.12);
-        this.playMusicNote(root * 1.5, time, 1.2, 'sine', 0.08); // fifth
-        this.playMusicNote(root * 1.2, time, 1.2, 'sine', 0.06); // third (minor/major)
+        const padType: OscillatorType = this.currentDifficulty >= 8 ? 'triangle' : 'sine';
+        const padVol = this.currentDifficulty >= 8 ? 0.08 : 0.12;
+        this.playMusicNote(root, time, 1.2, padType, padVol);
+        this.playMusicNote(root * 1.5, time, 1.2, padType, padVol * 0.65); // fifth
+        this.playMusicNote(root * 1.2, time, 1.2, padType, padVol * 0.5); // third (minor/major)
       }
       // Gentle arpeggio
       if (step % 2 === 0) {
@@ -197,11 +199,13 @@ class AudioSystem {
     } else if (this.currentWorld === 2) {
       // The Machinery: industrial rhythm, D Dorian (D, F, A, B)
       const root = 146.83; // D3
-      // Bass synth (buzzing square wave)
+      // Bass synth - switches to sharper sawtooth on higher difficulty
       if (step % 2 === 0) {
         const bassPattern = [1.0, 1.0, 1.2, 1.5, 1.0, 1.35, 1.2, 0.75];
         const freq = root * bassPattern[step % 8];
-        this.playMusicNote(freq, time, 0.2, 'square', 0.05);
+        const bassType: OscillatorType = this.currentDifficulty >= 8 ? 'sawtooth' : 'square';
+        const bassVol = bassType === 'sawtooth' ? 0.035 : 0.05;
+        this.playMusicNote(freq, time, 0.2, bassType, bassVol);
       }
       // Metallic hi-hat tick (procedural noise)
       if (step % 2 === 1) {
@@ -212,23 +216,28 @@ class AudioSystem {
       const roots = [164.81, 146.83, 130.81, 123.47]; // E3, D3, C3, B3
       const root = roots[Math.floor(step / 4)];
 
-      // Upbeat driving bassline
+      // Upbeat driving bassline - escalates depth with difficulty
       const freq = root * (step % 2 === 0 ? 1 : 0.5);
-      this.playMusicNote(freq, time, 0.18, 'sawtooth', 0.045);
+      const bassType: OscillatorType = this.currentDifficulty >= 8 ? 'sawtooth' : (this.currentDifficulty >= 5 ? 'triangle' : 'sine');
+      const bassVol = bassType === 'sawtooth' ? 0.045 : (bassType === 'triangle' ? 0.075 : 0.11);
+      this.playMusicNote(freq, time, 0.18, bassType, bassVol);
 
       // Off-beat neon blips
       if (step % 4 === 2) {
-        this.playMusicNote(root * 3.0, time, 0.15, 'triangle', 0.035);
+        const blipType: OscillatorType = this.currentDifficulty >= 8 ? 'square' : 'triangle';
+        this.playMusicNote(root * 3.0, time, 0.15, blipType, 0.035);
       }
     } else if (this.currentWorld === 4) {
       // The Forgotten Place: slow, sparse, hollow (D minor)
       // Play notes very rarely to create eerie silence
       const root = 146.83; // D3
+      const oscType: OscillatorType = this.currentDifficulty >= 8 ? 'triangle' : 'sine';
+      const oscVol = oscType === 'triangle' ? 0.075 : 0.1;
       if (step === 0 || step === 6 || step === 10) {
-        this.playMusicNote(root, time, 0.8, 'sine', 0.1);
+        this.playMusicNote(root, time, 0.8, oscType, oscVol);
       }
       if (step === 3 || step === 9) {
-        this.playMusicNote(root * 1.5, time, 0.6, 'sine', 0.06);
+        this.playMusicNote(root * 1.5, time, 0.6, oscType, oscVol * 0.6);
       }
     } else if (this.currentWorld === 5) {
       // The Impossible: chaotic, dissonant tritone & detuned saw waves
