@@ -7,6 +7,10 @@ class AudioSystem {
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
 
+  private humOsc: OscillatorNode | null = null;
+  private humGain: GainNode | null = null;
+  private humFilter: BiquadFilterNode | null = null;
+
   private timerId: number | null = null;
   private nextNoteTime = 0;
   private beatCount = 0;
@@ -57,13 +61,29 @@ class AudioSystem {
       const world = (payload.world as number) || 1;
       this.currentLevel = level;
       this.currentWorld = world;
+      this.stopQuestionHum(); // Clean up hum if returning from menu/checkpoint
     });
 
     bus.on('jump', () => this.playJumpSFX());
     bus.on('land', () => this.playLandSFX());
-    bus.on('death', (payload) => this.playDeathSFX((payload.cause as string) || 'unknown'));
-    bus.on('portal', () => this.playPortalSFX());
-    bus.on('question:open', () => this.playQuestionOpenSFX());
+    bus.on('death', (payload) => {
+      this.playDeathSFX((payload.cause as string) || 'unknown');
+      this.stopQuestionHum(); // Wipes hum on death
+    });
+    bus.on('portal', () => {
+      this.playPortalSFX();
+      this.stopQuestionHum();
+    });
+    bus.on('question:open', () => {
+      this.playQuestionOpenSFX();
+      this.startQuestionHum();
+    });
+    bus.on('question:answer', () => {
+      this.stopQuestionHum();
+    });
+    bus.on('speak', () => {
+      this.playSpeakSFX();
+    });
     bus.on('gravity:flip', () => this.playGravityFlipSFX());
 
     // Listen to UI clicks via custom buttons pointerup if possible, or we can listen to click events.
@@ -279,10 +299,84 @@ class AudioSystem {
   private playQuestionOpenSFX() {
     if (!this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime;
-    // Eerie cluster chord
-    this.playSFXNoteAtTime(110, now, 0.8, 'sine', 0.2);
-    this.playSFXNoteAtTime(155, now + 0.05, 0.8, 'sawtooth', 0.08);
-    this.playSFXNoteAtTime(220, now + 0.1, 0.8, 'sine', 0.15);
+    
+    // Heavier, dramatic, cluster doom sting (Round 5)
+    this.playSimpleSFX(65, 45, 1.2, 'sawtooth', 0.35); // Deep rumble sweep
+    this.playNoiseSFX(now, 0.4, 150, 0.2); // Frictional noise burst
+
+    this.playSFXNoteAtTime(110, now, 1.1, 'sine', 0.25);
+    this.playSFXNoteAtTime(154.5, now + 0.08, 1.1, 'sawtooth', 0.12); // Tritone clash
+    this.playSFXNoteAtTime(220, now + 0.16, 1.1, 'sine', 0.2);
+    this.playSFXNoteAtTime(329.6, now + 0.24, 1.1, 'triangle', 0.15);
+  }
+
+  private playSpeakSFX() {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // A short, creepy digital murmur with slight variation
+    const baseFreq = 70 + Math.random() * 40;
+    const duration = 0.09 + Math.random() * 0.07;
+
+    // Beating/vibrating tone
+    this.playSFXNoteAtTime(baseFreq, now, duration, 'sawtooth', 0.08);
+    this.playSFXNoteAtTime(baseFreq * 1.07, now, duration, 'sine', 0.11);
+
+    // Occasional glitch click
+    if (Math.random() > 0.45) {
+      this.playSFXNoteAtTime(baseFreq * 4.5 + Math.random() * 120, now, 0.02, 'square', 0.015);
+    }
+  }
+
+  private startQuestionHum() {
+    if (!this.ctx || !this.sfxGain || this.humOsc) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.humOsc = this.ctx.createOscillator();
+      this.humGain = this.ctx.createGain();
+      this.humFilter = this.ctx.createBiquadFilter();
+
+      this.humOsc.type = 'sawtooth';
+      this.humOsc.frequency.setValueAtTime(55, now); // Low A hum
+
+      this.humFilter.type = 'lowpass';
+      this.humFilter.frequency.setValueAtTime(110, now); // Muffle high frequencies
+
+      this.humOsc.connect(this.humFilter);
+      this.humFilter.connect(this.humGain);
+      this.humGain.connect(this.sfxGain);
+
+      // Smooth fade-in to prevent sharp click
+      this.humGain.gain.setValueAtTime(0, now);
+      this.humGain.gain.linearRampToValueAtTime(0.35, now + 0.3);
+
+      this.humOsc.start();
+    } catch (e) {
+      console.warn('[AudioSystem] Failed to start question hum:', e);
+    }
+  }
+
+  private stopQuestionHum() {
+    if (!this.ctx || !this.humOsc || !this.humGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.humGain.gain.cancelScheduledValues(now);
+      this.humGain.gain.setValueAtTime(this.humGain.gain.value, now);
+      this.humGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+
+      const osc = this.humOsc;
+      const gain = this.humGain;
+      window.setTimeout(() => {
+        try {
+          osc.stop();
+          osc.disconnect();
+          gain.disconnect();
+        } catch (e) {}
+      }, 300);
+    } catch (e) {}
+    this.humOsc = null;
+    this.humGain = null;
+    this.humFilter = null;
   }
 
   private playGravityFlipSFX() {

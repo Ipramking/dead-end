@@ -15,6 +15,9 @@ class BackgroundFx {
   private sparkEmitter: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
   private scene: Phaser.Scene | null = null;
 
+  private questionVeil: Phaser.GameObjects.Rectangle | null = null;
+  private scanlines: Phaser.GameObjects.TileSprite | null = null;
+
   private difficulty = 1;
   private special = '';
 
@@ -33,6 +36,18 @@ class BackgroundFx {
 
     bus.on('portal', () => {
       this.flash(COLOR.success);
+    });
+
+    bus.on('speak', () => {
+      this.playSpeakGlitch();
+    });
+
+    bus.on('question:open', () => {
+      this.setQuestionAmbience(true);
+    });
+
+    bus.on('question:answer', () => {
+      this.setQuestionAmbience(false);
     });
   }
 
@@ -69,6 +84,16 @@ class BackgroundFx {
     if (this.hostileOverlay) {
       this.hostileOverlay.destroy();
       this.hostileOverlay = null;
+    }
+
+    if (this.questionVeil) {
+      this.questionVeil.destroy();
+      this.questionVeil = null;
+    }
+
+    if (this.scanlines) {
+      this.scanlines.destroy();
+      this.scanlines = null;
     }
 
     // 1. Sky Backdrop
@@ -353,6 +378,11 @@ class BackgroundFx {
       this.gridSprite.tilePositionY = cam.scrollY * 0.10;
     }
 
+    // Scroll scanlines if active (Round 5 overlay ambience)
+    if (this.scanlines && this.scanlines.active) {
+      this.scanlines.tilePositionY += 0.45;
+    }
+
     // Position player glow
     const playerView = (cam as any)._follow as Phaser.GameObjects.Container | null;
     if (playerView && this.glowSprite) {
@@ -464,6 +494,126 @@ class BackgroundFx {
           this.neonGfx.strokePath();
         }
       }
+    }
+  }
+
+  private playSpeakGlitch() {
+    const scene = this.scene;
+    if (!scene) return;
+
+    const game = getGame();
+    const reduced = game.save.get().settings.reducedMotion;
+
+    if (reduced) {
+      // Gentle, slow dark fade-in for reduced motion
+      const overlay = scene.add.graphics();
+      overlay.setDepth(940);
+      overlay.setScrollFactor(0);
+      overlay.fillStyle(0x000000, 0.15);
+      overlay.fillRect(0, 0, VIEW.width, VIEW.height);
+      scene.tweens.add({
+        targets: overlay,
+        alpha: 0,
+        duration: 450,
+        onComplete: () => overlay.destroy()
+      });
+    } else {
+      // Snappy digital glitch twitch & slice
+      scene.cameras.main.shake(120, 0.003);
+
+      const overlay = scene.add.graphics();
+      overlay.setDepth(940);
+      overlay.setScrollFactor(0);
+
+      // Vignette shadow
+      overlay.fillStyle(0x000000, 0.25);
+      overlay.fillRect(0, 0, VIEW.width, VIEW.height);
+
+      // Neon glitch slices
+      const sliceY1 = Phaser.Math.Between(40, VIEW.height - 40);
+      const sliceH1 = Phaser.Math.Between(4, 14);
+      overlay.fillStyle(COLOR.interactive, 0.35);
+      overlay.fillRect(0, sliceY1, VIEW.width, sliceH1);
+
+      if (Phaser.Math.Between(0, 10) > 5) {
+        const sliceY2 = Phaser.Math.Between(40, VIEW.height - 40);
+        const sliceH2 = Phaser.Math.Between(3, 10);
+        overlay.fillStyle(COLOR.danger, 0.25);
+        overlay.fillRect(0, sliceY2, VIEW.width, sliceH2);
+      }
+
+      scene.tweens.add({
+        targets: overlay,
+        alpha: 0,
+        duration: 200,
+        onComplete: () => overlay.destroy()
+      });
+    }
+  }
+
+  private setQuestionAmbience(active: boolean) {
+    const scene = this.scene;
+    if (!scene) return;
+
+    if (active) {
+      this.createScanlinesTexture(scene);
+
+      if (this.questionVeil) this.questionVeil.destroy();
+      this.questionVeil = scene.add.rectangle(VIEW.width / 2, VIEW.height / 2, VIEW.width, VIEW.height, 0x000000, 0)
+        .setDepth(942)
+        .setScrollFactor(0);
+      
+      scene.tweens.add({
+        targets: this.questionVeil,
+        fillAlpha: 0.52, // Darken screen
+        duration: 350
+      });
+
+      if (this.scanlines) this.scanlines.destroy();
+      this.scanlines = scene.add.tileSprite(VIEW.width / 2, VIEW.height / 2, VIEW.width, VIEW.height, 'scanlines')
+        .setDepth(943)
+        .setScrollFactor(0)
+        .setAlpha(0);
+      
+      scene.tweens.add({
+        targets: this.scanlines,
+        alpha: 0.95,
+        duration: 350
+      });
+    } else {
+      if (this.questionVeil) {
+        const veil = this.questionVeil;
+        scene.tweens.add({
+          targets: veil,
+          fillAlpha: 0,
+          duration: 250,
+          onComplete: () => veil.destroy()
+        });
+        this.questionVeil = null;
+      }
+      if (this.scanlines) {
+        const sl = this.scanlines;
+        scene.tweens.add({
+          targets: sl,
+          alpha: 0,
+          duration: 250,
+          onComplete: () => sl.destroy()
+        });
+        this.scanlines = null;
+      }
+    }
+  }
+
+  private createScanlinesTexture(scene: Phaser.Scene) {
+    if (scene.textures.exists('scanlines')) return;
+    const canvas = scene.textures.createCanvas('scanlines', 4, 4);
+    if (canvas) {
+      const ctx = canvas.context;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.18)'; // Subtle dark line
+      ctx.fillRect(0, 0, 4, 1);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+      ctx.fillRect(0, 1, 4, 3);
+      canvas.refresh();
     }
   }
 
