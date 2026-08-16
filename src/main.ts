@@ -22,6 +22,7 @@ import './ui/TouchControls';
 import './fx/DeathFx';
 import './fx/BackgroundFx';
 import './fx/CharacterSkin';
+import './systems/ColorblindSystem';
 
 // Create the persistent game brain up front (loads save + Baby scripts).
 getGame();
