@@ -77,6 +77,30 @@ describe('fake portals — decoy exits', () => {
   });
 });
 
+describe('checkpoints — mid-level respawn (and decoys)', () => {
+  it('activating a checkpoint moves the respawn point', () => {
+    const data: LevelData = {
+      id: 1, name: 't', world: 1,
+      grid: ['P...E', '#####'],
+      checkpoints: [{ x: 3, y: 0 }],
+    };
+    const lvl = new Level(data);
+    expect(lvl.respawnPoint()).toEqual(lvl.spawn); // starts at spawn
+    const body = new PhysicsBody(3 * TILE, 0, 20, 20);
+    expect(lvl.checkpointAt(body)).toBe(0);
+    lvl.activateCheckpoint(0);
+    expect(lvl.respawnPoint().x).toBeCloseTo(3 * TILE + TILE / 2, 0);
+  });
+
+  it('fake checkpoints are detected but never change respawn', () => {
+    const lvl = new Level({ id: 1, name: 't', world: 1, grid: ['..', '##'], fakeCheckpoints: [{ x: 1, y: 0 }] });
+    expect(lvl.fakeCheckpoints.length).toBe(1);
+    const body = new PhysicsBody(1 * TILE, 0, 20, 20);
+    expect(lvl.fakeCheckpointAt(body)).toBe(0);
+    expect(lvl.respawnPoint()).toEqual(lvl.spawn);
+  });
+});
+
 describe('projectiles — shooters spawn shots that can kill', () => {
   it('a shooter fires down its column and the projectile hits the player', () => {
     const data: LevelData = {

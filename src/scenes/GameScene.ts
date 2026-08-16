@@ -56,6 +56,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private teleCooldown = 0;
   private platesFired = new Set<number>();
   private fakesTouched = new Set<number>();
+  private cpActivated = new Set<number>();
+  private fakeCpTouched = new Set<number>();
 
   // Reversed-controls consequence state (temporary + telegraphed).
   private reverseIndicator?: Phaser.GameObjects.Text;
@@ -81,6 +83,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.teleCooldown = 0;
     this.platesFired.clear();
     this.fakesTouched.clear();
+    this.cpActivated.clear();
+    this.fakeCpTouched.clear();
     this.reverseIndicator = undefined;
     this.reverseTimer = undefined;
 
@@ -229,6 +233,19 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       getGame().speak('Not that one.');
       if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.005);
     }
+
+    // Checkpoints: real ones move your respawn; decoys just lie.
+    const cp = this.level.checkpointAt(this.player.body);
+    if (cp >= 0 && !this.cpActivated.has(cp)) {
+      this.cpActivated.add(cp);
+      this.level.activateCheckpoint(cp);
+      this.cameras.main.flash(160, 0, 230, 118);
+    }
+    const fcp = this.level.fakeCheckpointAt(this.player.body);
+    if (fcp >= 0 && !this.fakeCpTouched.has(fcp)) {
+      this.fakeCpTouched.add(fcp);
+      getGame().speak("That won't save you.");
+    }
   }
 
   // ── environmental question / gravity triggers ─────────────
@@ -316,7 +333,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
   /** Lost a heart: back to the level's beginning, hearts intact. */
   private respawn(): void {
-    this.player.respawn(this.level.spawn.x, this.level.spawn.y);
+    const cp = this.level.respawnPoint();
+    this.player.respawn(cp.x, cp.y);
     this.cameras.main.flash(160, 9, 10, 15);
     this.dying = false;
     this.idleTime = 0;
@@ -388,7 +406,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.paused = true;
     this.pauseOverlay.show({
       onResume: () => { this.paused = false; },
-      onRestart: () => { this.paused = false; this.player.respawn(this.level.spawn.x, this.level.spawn.y); },
+      onRestart: () => { this.paused = false; const c = this.level.respawnPoint(); this.player.respawn(c.x, c.y); },
       onQuit: () => { this.paused = false; this.toMenu(); },
     });
   }

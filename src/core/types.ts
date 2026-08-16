@@ -35,6 +35,10 @@ export interface LevelData {
   hazards?: HazardSpec[];
   /** Decoy portals that look like the exit but aren't (§7). Tile coords. */
   fakePortals?: Array<{ x: number; y: number }>;
+  /** Mid-level checkpoints — touching one moves your respawn point (§4). */
+  checkpoints?: Array<{ x: number; y: number }>;
+  /** Decoy checkpoints that look real but never save you (§7). */
+  fakeCheckpoints?: Array<{ x: number; y: number }>;
 }
 
 /** The persistent save document (spec §3, §23). Versioned for migration. */
