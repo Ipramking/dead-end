@@ -31,6 +31,7 @@ export interface LevelMechanics {
   lasers: boolean;     // toggling laser beams (timing)
   projectiles: boolean;// turrets that fire timed projectiles
   crushers: boolean;   // slamming crusher blocks
+  triggered: boolean;  // traps that spring from what you DO (dawdle / sprint)
   fakePortal: boolean; // a decoy exit somewhere on the path
   checkpoints: boolean;// mid-level respawn flags
   fakeCheckpoint: boolean; // a decoy checkpoint
@@ -85,6 +86,7 @@ export function planFor(n: number): LevelPlan {
     lasers: level >= 53,
     projectiles: level >= 43,
     crushers: level >= 106,
+    triggered: level >= 48,
     fakePortal: level >= 22,
     checkpoints: level >= 40,
     fakeCheckpoint: level >= 57,

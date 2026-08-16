@@ -1,6 +1,46 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 8 (current) — finish platform + AV on real hardware
+> ## ROUND 9 (current) — SELL the deception (render the traps' tells)
+> The user wants the terrain itself to be the antagonist: spikes that pop out of
+> the floor, retract, hide in walls, appear on approach; safe-looking floor that
+> turns deadly; walls that move/crush; blades, projectiles, falling objects;
+> fake gaps / fake portals / fake safe zones; gravity flips; multi-directional
+> routes. **Almost all of this logic already exists** in `game/hazards.ts`,
+> `game/dynamics.ts`, `game/composer.ts` — the mechanics WORK but they don't yet
+> LOOK dangerous or deceptive. That's your round: make the deception *read*.
+> Branch `feat/antigravity-9` off latest `master`. Same hands-off rules (render
+> via the bus + `getGame().activeScene` seams; do NOT edit gameplay/geometry/
+> content files — I own `hazards.ts`, `dynamics.ts`, `composer.ts`, `levelPlan.ts`,
+> `Level.ts`, `modules.ts`, `levels/*`).
+>
+> The hazard renderer (wherever you draw hazards/dynamics each frame) already
+> calls `hazard.isVisible()` / `hazard.syncView()` and `dyn.syncView()`. New
+> logic seams I just added for you:
+>   - **Behaviour-triggered spikes** (`spec.trigger = 'jump' | 'idle' | 'speed'`):
+>     inert + `isVisible() === false` until they spring, then they latch lethal.
+>     `hazard.justSprang` is `true` on the single frame it pops out — read it to
+>     play a **snap/pop-out tell** (spike shoots up out of the floor, dust, a
+>     sharp SFX, tiny shake). Without a tell these feel unfair; WITH one they feel
+>     evil-but-legible. This is the highest-value item.
+>   - `hiddenUntilNear` / `retractNear` spikes already flip `isVisible()` — animate
+>     the emerge/retract instead of popping instantly.
+>   - `harmless` hazards must look **identical** to real ones (don't over-tell the
+>     0.72 alpha — a faint tell is fine, an obvious one kills the deception).
+>   - `dynamics.ts` `breakable.breakProgress` (0..1) and `falling` warning-top are
+>     there — sell the "this won't hold" cracking/shaking before it goes.
+>   - `vanish` blink, `ghost` (invisible solid), `mover`/`oneway` all have draw
+>     paths; make movers read as *machinery* and fake platforms as *bait*.
+> Also: **camera** for vertical shafts + gravity-flip (follow up/down smoothly,
+> a clear flip transition), and **audio stings** per trap type (pop-out, crush
+> wind-up, laser charge, projectile, gravity flip) layered by `difficulty`.
+>
+> Builds green, `npm test` passes, PR to `master`. Flag any gameplay bug in the
+> PR rather than editing gameplay files.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 8 — finish platform + AV on real hardware
 > Round 7 merged (global colour-blind, Settings polish, Android scaffold). Now
 > finish the platform + audio/character work ON REAL DEVICES. Branch
 > `feat/antigravity-8` off latest `master`. Same hands-off rules (no gameplay /

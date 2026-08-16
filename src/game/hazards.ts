@@ -39,6 +39,14 @@ export interface HazardSpec {
   hiddenUntilNear?: boolean;  // invisible + inert until the player is close/past
   armAfterPass?: boolean;     // inert until the player has passed it (backtrack trap)
   retractNear?: boolean;      // becomes invisible + inert while the player is close
+
+  // behaviour triggers — the trap springs from what the PLAYER does, not
+  // where they are: it pops out (and latches lethal) the moment they jump,
+  // stand still too long, or move too fast within range (design §5, §7).
+  trigger?: 'jump' | 'idle' | 'speed';
+  triggerRange?: number;      // tiles the trigger watches (default 4)
+  triggerSpeed?: number;      // px/s that counts as "too fast" (default 210)
+  triggerIdle?: number;       // seconds of standing still that trips it (default 1.2)
   landable?: boolean;         // safe to land on top; sides/below still kill
   /** Shrink the kill box vs the visual (px) — grazing the edge is safe. */
   killInset?: number;
@@ -113,9 +121,13 @@ export class Hazard {
     this.y = spec.y * TILE;
     this.baseX = this.x;
     this.baseY = this.y;
-    // Delayed / hidden hazards start inert.
-    this.armed = !(spec.armAfterPass || spec.hiddenUntilNear);
+    // Delayed / hidden / behaviour-triggered hazards start inert.
+    this.armed = !(spec.armAfterPass || spec.hiddenUntilNear || !!spec.trigger);
   }
+
+  // behaviour-trigger bookkeeping
+  private idleAccum = 0;
+  private prevOnGround = true;
 
   bindChannels(channels: Record<string, boolean>): void {
     this.channels = channels;
@@ -147,6 +159,30 @@ export class Hazard {
 
     if (this.spec.armAfterPass && this.passed) this.armed = true;
     if (this.spec.hiddenUntilNear && Math.abs(px - (this.x + this.w / 2)) < TILE * 3) this.armed = true;
+
+    // Behaviour triggers: watch what the player DOES within range, then latch.
+    this._sprangFrame = false;
+    if (this.spec.trigger && !this.armed) {
+      const range = (this.spec.triggerRange ?? 4) * TILE;
+      const near = Math.abs(px - (this.x + this.w / 2)) < range;
+      if (near) {
+        if (this.spec.trigger === 'jump') {
+          // The frame they leave the ground rising — a jump springs it.
+          if (this.prevOnGround && !body.onGround && body.vel.y < 0) this.armed = true;
+        } else if (this.spec.trigger === 'speed') {
+          if (Math.abs(body.vel.x) > (this.spec.triggerSpeed ?? 210)) this.armed = true;
+        } else if (this.spec.trigger === 'idle') {
+          const still = Math.abs(body.vel.x) < 6 && body.onGround;
+          this.idleAccum = still ? this.idleAccum + dt : 0;
+          if (this.idleAccum > (this.spec.triggerIdle ?? 1.2)) this.armed = true;
+        }
+      } else {
+        this.idleAccum = 0; // reset when they leave the watched zone
+      }
+      if (this.armed) this._sprangFrame = true; // it just popped out this frame
+    }
+    this.prevOnGround = body.onGround;
+
     if (this.spec.retractNear) {
       const near =
         body.right > this.x - TILE && body.left < this.right + TILE &&
@@ -158,9 +194,17 @@ export class Hazard {
   isVisible(): boolean {
     if (this.kind === 'zone') return false; // invisible kill box
     if (this.spec.hiddenUntilNear && !this.armed) return false;
+    if (this.spec.trigger && !this.armed) return false; // hidden until it springs
     if (this.spec.retractNear && this.retracted) return false;
     return true;
   }
+
+  /** True the instant a behaviour-triggered trap latches — the FX layer reads
+   *  this to play a pop-out / snap tell (design §7; rendering is Antigravity's). */
+  get justSprang(): boolean {
+    return !!this.spec.trigger && this.armed && this._sprangFrame;
+  }
+  private _sprangFrame = false;
 
   private laserOn(): boolean {
     const cyc = this.onTime + this.offTime;
