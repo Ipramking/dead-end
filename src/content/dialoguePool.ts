@@ -187,6 +187,48 @@ export const DIALOGUE: DLine[] = [
   d('Maybe today. No. Not today.'),
   d('Keep moving. It\'s the only thing that helps.'),
   d('Or stand still and see what I do.', 'hazards_add'),
+
+  // ── phase 30–60: newly talking ────────────────────────────
+  { text: 'So. We\'re talking now. That changes things.', minLevel: 30 },
+  { text: 'I\'ve wanted to say hello for thirty levels.', minLevel: 30 },
+  { text: 'You waited a long time to hear my voice.', minLevel: 31 },
+  { text: 'I\'ll be honest with you. Occasionally.', minLevel: 33 },
+  { text: 'Every question I ask, I already know the answer.', minLevel: 40 },
+  { text: 'Your choices matter. That\'s what makes them cruel.', minLevel: 42 },
+  { text: 'I changed the last room after you left it.', minLevel: 45, effect: 'none' },
+  { text: 'The first test is close. I hope you\'ve been paying attention.', minLevel: 55 },
+
+  // ── phase 61–100: learning you ────────────────────────────
+  { text: 'I\'ve been keeping notes on you.', minLevel: 61 },
+  { text: 'You have a tell. I won\'t say which.', minLevel: 65 },
+  { text: 'You always do that. Every single time.', minLevel: 70 },
+  { text: 'I built the last trap out of your own habits.', minLevel: 75, effect: 'hazards_add' },
+  { text: 'You retry too fast. Slow down and think.', minLevel: 80 },
+  { text: 'A hundred levels. You\'re either brave or broken.', minLevel: 95 },
+  { text: 'The century. Most never see it.', minLevel: 100 },
+
+  // ── phase 101–150: mean ───────────────────────────────────
+  { text: 'I don\'t pretend to be fair anymore.', minLevel: 101 },
+  { text: 'Everything you trusted is a lie now. Adjust.', minLevel: 105 },
+  { text: 'That platform? Gone the moment you needed it.', minLevel: 110, effect: 'none' },
+  { text: 'Up the tower. Don\'t look down. Actually — do.', minLevel: 120 },
+  { text: 'Halfway. Savour it. It\'s the last kind thing I\'ll say.', minLevel: 150 },
+
+  // ── phase 151–200: nightmare ──────────────────────────────
+  { text: 'This part of me doesn\'t play. It hunts.', minLevel: 151 },
+  { text: 'I\'m angry. You\'ll feel it soon.', minLevel: 160, effect: 'hazards_add' },
+  { text: 'A copy of you is loose in here. It learned from your mistakes.', minLevel: 180 },
+  { text: 'The second wall. Breathe. Then don\'t.', minLevel: 195 },
+  { text: 'Two hundred. I almost respect you.', minLevel: 200 },
+
+  // ── phase 201–249: it knows you ───────────────────────────
+  { text: 'I know your rhythm now. I set traps to its beat.', minLevel: 201 },
+  { text: 'Everything you\'ve ever done, I remember.', minLevel: 210 },
+  { text: 'You can\'t surprise me. But please, try.', minLevel: 215 },
+  { text: 'The gauntlet. No more lessons. Only the test.', minLevel: 221 },
+  { text: 'The last wall. After this, the end. And the joke.', minLevel: 240 },
+  { text: 'Almost. Don\'t you dare stop now.', minLevel: 245 },
+  { text: 'That was too easy. You know what that means.', minLevel: 249, effect: 'hazards_add' },
 ];
 
 /** Pick a random line valid for this level (weighted by nothing fancy). */

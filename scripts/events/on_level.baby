@@ -5,17 +5,27 @@
 ~ =====================================================
 
 spell on_level_start() {
-  when awake() {
-    ~ The awakening: guaranteed, exactly once, the first awake level.
-    when recall("woke") == 0 {
-      remember("woke", 1)
-      say("...oh. You're still here.")
-    }
-    otherwise {
-      ~ Afterwards, only an occasional greeting.
-      when speaking() {
-        when deaths_here() == 0 {
-          say("Let's see how you do.")
+  ~ ---- named WALL / milestone acknowledgements (guaranteed) ----
+  when level() == 60 { say("The first test. Show me what you've learned.") }
+  otherwise when level() == 100 { say("The first wall. Climb it.") }
+  otherwise when level() == 120 { say("The tower. All the way up.") }
+  otherwise when level() == 150 { say("Halfway. The worst of me is still ahead.") }
+  otherwise when level() == 200 { say("The second wall. Fewer of you reach this.") }
+  otherwise when level() == 220 { say("I know exactly how you play now.") }
+  otherwise when level() == 240 { say("The last wall. Then it ends.") }
+  otherwise {
+    when awake() {
+      ~ The awakening: guaranteed, exactly once, the first awake level.
+      when recall("woke") == 0 {
+        remember("woke", 1)
+        say("...oh. You're still here.")
+      }
+      otherwise {
+        ~ Afterwards, only an occasional greeting.
+        when speaking() {
+          when deaths_here() == 0 {
+            say("Let's see how you do.")
+          }
         }
       }
     }

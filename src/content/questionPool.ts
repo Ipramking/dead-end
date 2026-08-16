@@ -16,6 +16,11 @@ const q = (text: string, ...cs: C[]): Omit<QDef, 'id'> => ({
   text,
   choices: cs.map(([label, effect, say]) => ({ label, effect, say })),
 });
+// Phase-gated question (only surfaces at/after minLevel).
+const qm = (minLevel: number, text: string, ...cs: C[]): Omit<QDef, 'id'> => ({
+  ...q(text, ...cs),
+  minLevel,
+});
 
 // eff shorthands for readability
 const N: EffectToken = 'none';
@@ -215,6 +220,60 @@ const RAW: Array<Omit<QDef, 'id'>> = [
   q('DO YOU WANT ME TO STOP TALKING?', ['YES', N, 'No.'], ['NO', N, 'Good.']),
   q('WHAT IF THE EXIT MOVED?', ['DON\'T', N], ['DO IT', ADD, 'Done.']),
   q('ONE LAST GAMBLE?', ['YES', KILL, 'Unlucky.'], ['NO', HEAL, 'Wise, for once.']),
+
+  // ═══ PHASE 30–60: the game starts playing with you ═══
+  qm(30, 'NOW THAT WE\'RE TALKING — WHAT SHOULD I CALL YOU?', ['DOESN\'T MATTER', N], ['PREY', ADD, 'Fitting.']),
+  qm(30, 'SHALL I MAKE THE NEXT PART FAIR?', ['YES', ADD, 'No.'], ['NO', N, 'Honest.']),
+  qm(30, 'WOULD YOU LIKE A MAP?', ['YES', SEE], ['NO', N, 'Bold.']),
+  qm(30, 'IS THIS TOO EASY?', ['YES', ADD], ['NO', N, 'Wait.']),
+  qm(30, 'DO YOU PREFER SPIKES OR SURPRISES?', ['SPIKES', ADD], ['SURPRISES', REV, 'Surprise.']),
+  qm(30, 'CAN I TRUST YOU?', ['YES', N], ['NO', N, 'Neither of us, then.']),
+  qm(35, 'WOULD YOU NOTICE IF I CHEATED?', ['YES', ADD, 'Watch.'], ['NO', ADD]),
+  qm(35, 'HOW MANY TRIES WILL THIS TAKE?', ['ONE', ADD, 'Cute.'], ['MANY', HEAL, 'Honest.']),
+  qm(40, 'DO YOU WANT TO SKIP THE TALKING?', ['YES', N, 'No.'], ['NO', GR, 'Good.']),
+  qm(45, 'PICK THE LESSER EVIL.', ['LEFT', HURT], ['RIGHT', ADD]),
+  qm(50, 'HALFWAY TO THE FIRST TEST. SCARED?', ['NO', ADD], ['YES', N, 'Good.']),
+  qm(55, 'RUSH THE NEXT PART, OR CREEP?', ['RUSH', ADD], ['CREEP', HURT, 'Too slow.']),
+
+  // ═══ PHASE 61–100: the game learns your habits ═══
+  qm(61, 'I\'VE BEEN COUNTING YOUR JUMPS. GUESS HOW MANY?', ['A LOT', ADD], ['NO IDEA', N]),
+  qm(65, 'YOU FAVOUR ONE DIRECTION. SHALL I PUNISH IT?', ['NO', ADD, 'Yes.'], ['YES', ADD]),
+  qm(70, 'DO YOU EVEN LOOK BEFORE YOU LEAP?', ['YES', N], ['NO', ADD, 'Look.']),
+  qm(75, 'YOU\'RE PREDICTABLE. AGREE?', ['YES', HEAL], ['NO', ADD, 'You are.']),
+  qm(80, 'WANT ME TO COPY YOUR OWN MOVES BACK AT YOU?', ['YES', ADD], ['NO', N, 'Later.']),
+  qm(85, 'DO YOU RETRY INSTANTLY WITHOUT THINKING?', ['YES', ADD, 'Stop.'], ['NO', N]),
+  qm(90, 'I COULD BUILD A TRAP JUST FOR YOU. INTERESTED?', ['YES', ADD], ['NO', ADD, 'Too late.']),
+  qm(95, 'AT THE CENTURY MARK, WHO ARE YOU?', ['A SURVIVOR', GR], ['A CORPSE', ADD]),
+
+  // ═══ PHASE 101–150: the game becomes mean ═══
+  qm(101, 'REMEMBER WHEN THINGS WERE SIMPLE?', ['YES', N], ['NO', ADD, 'They weren\'t.']),
+  qm(105, 'THE SAFE THING IS THE TRAP NOW. UNDERSTAND?', ['YES', N], ['NO', ADD]),
+  qm(110, 'SHALL I FORGET EVERYTHING AND START FRESH?', ['YES', N, 'I never forget.'], ['NO', ADD]),
+  qm(120, 'THE TOWER. UP OR GIVE UP?', ['UP', ADD], ['GIVE UP', N, 'You can\'t.']),
+  qm(130, 'IS ANYTHING HERE STILL WHAT IT SEEMS?', ['YES', ADD], ['NO', SEE, 'Correct.']),
+  qm(140, 'DO YOU STILL THINK YOU CHOOSE YOUR PATH?', ['YES', ADD], ['NO', N, 'Good.']),
+  qm(148, 'ONE STEP FROM HALFWAY. PROUD?', ['YES', ADD], ['NO', N]),
+
+  // ═══ PHASE 151–200: nightmare ═══
+  qm(151, 'THE MAZE WATCHES YOU. WAVE HELLO?', ['YES', N], ['NO', ADD]),
+  qm(155, 'DO YOU WANT AN EASIER LEVEL, TRULY?', ['YES', ADD], ['NO', ADD]),
+  qm(160, 'I\'M ANGRY NOW. CAN YOU TELL?', ['YES', ADD], ['NO', ADD, 'You will.']),
+  qm(170, 'EVERYTHING AT ONCE — READY?', ['YES', ADD], ['NO', ADD]),
+  qm(180, 'A GHOST OF YOU IS CHASING. RUN?', ['YES', ADD], ['NO', HURT]),
+  qm(190, 'ALMOST THE SECOND WALL. LAST WORDS?', ['NONE', ADD], ['MERCY', N, 'No.']),
+  qm(196, 'STOP MOVING. DO YOU TRUST ME ENOUGH?', ['YES', N, 'Correct — stillness saves here.'], ['NO', ADD]),
+
+  // ═══ PHASE 201–249: it knows you ═══
+  qm(201, 'I REMEMBER EVERYTHING YOU\'VE DONE. DOES THAT SCARE YOU?', ['YES', N, 'Good.'], ['NO', ADD]),
+  qm(205, 'RED OR BLUE — WHICH IS SAFE?', ['RED', ADD], ['BLUE', SEE, 'This time.']),
+  qm(210, 'I\'VE PREDICTED YOUR NEXT MOVE. WILL YOU BREAK IT?', ['YES', ADD], ['NO', N, 'Predictable.']),
+  qm(220, 'YOU AND I HAVE HISTORY NOW. FRIENDS?', ['YES', GR], ['ENEMIES', ADD]),
+  qm(225, 'THE SECOND WALL BROKE MANY. STILL STANDING?', ['YES', ADD], ['BARELY', HEAL]),
+  qm(235, 'EVERY SPIKE YOU\'VE EVER SEEN IS HERE. HELLO AGAIN?', ['HELLO', ADD], ['NO', ADD]),
+  qm(240, 'THE LAST WALL. AFTER THIS, THE END. CONTINUE?', ['YES', ADD], ['NO', N, 'There is no no.']),
+  qm(245, 'THE LONGEST ROAD IS AHEAD. WALK IT?', ['YES', ADD], ['CARRY ME', N, 'Walk.']),
+  qm(247, 'ARE YOU SURE YOU WANT TO SEE HOW I END?', ['YES', N], ['NO', N, 'Too late.']),
+  qm(249, 'THAT LOOKED EASY, DIDN\'T IT?', ['YES', ADD, 'It wasn\'t.'], ['NO', N, 'Smart.']),
 ];
 
 export const QUESTIONS: QDef[] = RAW.map((raw, i) => ({ id: `qp${i}`, ...raw }));
