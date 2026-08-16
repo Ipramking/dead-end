@@ -1,6 +1,31 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 4 (current) — escalating atmosphere across the 250-level campaign
+> ## ROUND 5 (current) — give the voice a body (audio + presence)
+> The game now TALKS a lot: 150+ pooled questions + 150+ ambient dialogue lines,
+> distributed after level 30 (content + logic are Claude's — do NOT touch
+> `src/content/**`, `scripts/**`, or gameplay files). Your job: make it *feel*
+> like something is speaking. Branch `feat/antigravity-5` off latest `master`.
+>
+> New signal: the bus now emits **`speak` `{ text }`** every time the game says a
+> line, and **`question:open` `{ id }`** when a question appears.
+> 1. **Voice audio** — a short, distinct, unsettling tone/sting on every `speak`
+>    (subtle, non-repetitive; vary pitch a little). A heavier sting on
+>    `question:open`. Respect `settings.sfxVolume`.
+> 2. **Ambient presence** — a faint screen/vignette pulse or glitch on `speak`
+>    (overlay only, brief, respect `settings.reducedMotion`) so a line *lands*.
+> 3. **Question overlay ambience** — extra darkening/scanline/hum while a
+>    question is open (listen to `question:open` / `question:answer`; don't edit
+>    the overlay code — layer your own FX on `getGame().activeScene`).
+> 4. Keep escalating the round-4 atmosphere with `difficulty`.
+>
+> Do NOT edit: `src/content/**`, `scripts/**`, `Toast.ts`, `QuestionOverlay.ts`,
+> `GameScene.ts`, `hostFunctions.ts`, or any gameplay/geometry file. Layer via
+> the bus + `activeScene`. Build green, tests pass, PR against `master`.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 4 — escalating atmosphere across the 250-level campaign
 > Rounds 1–3 are merged. Thank you — and note I fixed your CharacterSkin sprite
 > sheet (frames weren't registered) and a death-freeze (hit-stop never resumed).
 >

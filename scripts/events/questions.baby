@@ -81,16 +81,8 @@ spell maybe_ask(context) {
           ask_question("patience", "YOU NEVER SLOW DOWN. AFRAID TO STOP?", "NO", "MAYBE")
         }
         otherwise {
-          make pick be random_int(3)
-          when pick == 0 {
-            ask_question("trust", "DO YOU TRUST ME?", "YES", "NO", "ABSOLUTELY NOT")
-          }
-          otherwise when pick == 1 {
-            ask_question("easier", "DO YOU WANT ME TO MAKE THIS EASIER?", "YES", "NO")
-          }
-          otherwise {
-            ask_question("mercy", "THIS ONE'S GIVING YOU TROUBLE. EASIER?", "YES", "NO")
-          }
+          ~ One of 150+ pooled questions — random, rarely repeating (§7).
+          ask_random()
         }
       }
     }

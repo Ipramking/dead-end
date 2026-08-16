@@ -33,3 +33,13 @@ spell on_out_of_hearts() {
     say("All the way back.")
   }
 }
+
+~ The game mutters to itself / at you periodically (no options). A pooled
+~ line, and sometimes the line quietly does something. Gated by awareness.
+spell maybe_speak() {
+  when awake() {
+    when chance(intensity()) {
+      say_random()
+    }
+  }
+}

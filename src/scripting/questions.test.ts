@@ -37,6 +37,11 @@ function makeRuntime(opts: Opts = {}) {
       questionsAsked.push({ id: String(id), text: String(text), options: o.map(String) });
       return null;
     },
+    ask_random: () => {
+      questionsAsked.push({ id: 'pool', text: '(pool question)', options: ['A', 'B'] });
+      return null;
+    },
+    say_random: () => { said.push('(pool line)'); return null; },
     add_hazards: () => { effects.push('add_hazards'); return null; },
     disable_hazards: () => { effects.push('disable_hazards'); return null; },
     reverse_controls: (on) => { effects.push('reverse_controls:' + (on !== false)); return null; },
@@ -73,7 +78,7 @@ describe('awareness gate — awake from level 30', () => {
     const { rt, questionsAsked } = makeRuntime({ level: 32, chance: true, pick: 0 });
     rt.callHook('maybe_ask', 'explore');
     expect(questionsAsked).toHaveLength(1);
-    expect(questionsAsked[0].id).toBe('trust');
+    expect(questionsAsked[0].id).toBe('pool'); // from the 150+ pool
   });
 
   it('asks at most once per level (latch)', () => {
@@ -82,7 +87,6 @@ describe('awareness gate — awake from level 30', () => {
     rt.callHook('maybe_ask', 'explore'); // same level → silent
     rt.callHook('maybe_ask', 'idle');
     expect(questionsAsked).toHaveLength(1);
-    expect(questionsAsked[0].id).toBe('easier');
   });
 
   it('stays silent at 30+ when the roll fails', () => {
