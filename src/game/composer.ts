@@ -86,6 +86,12 @@ export function buildLevel(n: number): LevelData {
     if (!peaceful && i < plan.pathLength - 1 && rng() < hazardChance && x !== lastGapLanding && x > 4) {
       decorate(b, plan, x, y, rng);
     }
+
+    // Optional one-way ledge above the path — a bonus higher route you can
+    // jump up through (never blocks the guaranteed spine).
+    if (!peaceful && plan.mechanics.oneway && y > 5 && rng() < 0.05) {
+      b.dynamic({ type: 'oneway', x: x - 1, y: y - 3, w: 3, h: 0.5 });
+    }
   }
 
   // The portal is the path tile FARTHEST from spawn (never adjacent to it).

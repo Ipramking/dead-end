@@ -83,6 +83,29 @@ describe('dynamic terrain', () => {
     expect(body.onGround).toBe(false);
   });
 
+  it('one-way platform: land from above, but pass up through from below', () => {
+    const world = new PhysicsWorld(empty);
+    const ow = new DynamicObject({ type: 'oneway', x: 5, y: 10, w: 3, h: 0.5 });
+    world.dynamics = [ow];
+
+    // Falling from above → catches you on top.
+    const above = new PhysicsBody(5 * TILE + 12, 8 * TILE, 22, 30);
+    stepBoth(world, above, ow, 40);
+    expect(above.onGround).toBe(true);
+    expect(above.bottom).toBeCloseTo(10 * TILE, 0);
+
+    // Rising from below → passes straight through (no catch).
+    const below = new PhysicsBody(5 * TILE + 12, 12 * TILE, 22, 30);
+    below.vel.y = -700; // launched upward
+    let passed = false;
+    for (let i = 0; i < 24; i++) {
+      ow.update(PHYSICS.fixedDt);
+      world.step(below, PHYSICS.fixedDt);
+      if (below.top < 10 * TILE - 2) passed = true; // rose above the platform
+    }
+    expect(passed).toBe(true);
+  });
+
   it('crumbles a breakable platform after you linger, then it returns', () => {
     const world = new PhysicsWorld(empty);
     const b = new DynamicObject({ type: 'breakable', x: 5, y: 10, w: 3, h: 0.5, breakDelay: 0.3, respawn: 0.5 });

@@ -75,6 +75,21 @@ export class PhysicsWorld {
       if (!(body.right > d.left && body.left < d.right && body.bottom > d.top && body.top < d.bottom)) {
         continue;
       }
+
+      // One-way platforms: pass through sides and from below; only catch you
+      // when your feet cross the top from above while falling (normal gravity).
+      if (d.oneWay) {
+        if (axis !== 'y' || delta <= 0 || !gravityPullsDown) continue;
+        const prevBottom = body.bottom - delta;
+        if (prevBottom > d.top + 5) continue; // was already inside/below → pass
+        body.pos.y = d.top - body.height;
+        body.vel.y = 0;
+        body.onGround = true;
+        this.riding = d;
+        d.notifyStanding();
+        continue;
+      }
+
       if (axis === 'x') {
         if (delta > 0) { body.pos.x = d.left - body.width; body.vel.x = 0; body.againstRight = true; }
         else { body.pos.x = d.right; body.vel.x = 0; body.againstLeft = true; }
