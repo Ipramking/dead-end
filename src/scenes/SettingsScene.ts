@@ -45,8 +45,10 @@ export class SettingsScene extends Phaser.Scene {
     const { width } = VIEW;
 
     // FULLY OPAQUE backdrop so the paused caller scene (Menu/Game) is hidden,
-    // not bleeding through. Sits behind all settings UI.
-    veil(this, 1.0);
+    // not bleeding through. veil() sits at depth 1000; push it far BEHIND the
+    // settings UI (default depth 0) or it paints an opaque black wall over
+    // everything — the "black screen" bug.
+    veil(this, 1.0).setDepth(-100);
 
     // Title Header
     const title = this.add.text(width / 2, 45, 'SETTINGS', {

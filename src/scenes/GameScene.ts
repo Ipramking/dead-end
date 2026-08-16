@@ -346,7 +346,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
   /** Out of hearts: fall back to the last checkpoint level and refill. */
   private bounceToCheckpoint(checkpoint: number): void {
-    getGame().save.update({ currentLevel: checkpoint });
+    // Out of hearts → checkpoint refills you (spec §8).
+    getGame().save.update({ currentLevel: checkpoint, refillOnEnter: true });
     this.cameras.main.fadeOut(280, 9, 10, 15);
     this.time.delayedCall(300, () => this.scene.restart()); // create() refills via startLevel
   }

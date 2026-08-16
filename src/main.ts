@@ -34,7 +34,7 @@ initKeyboardState();
 {
   const n = parseInt(new URLSearchParams(location.search).get('level') ?? '', 10);
   if (Number.isFinite(n) && n >= 1 && n <= 250) {
-    getGame().save.update({ currentLevel: n, firstRunDone: true });
+    getGame().save.update({ currentLevel: n, firstRunDone: true, refillOnEnter: true });
     console.log(`%c[dev] jumped to level ${n}`, 'color:#00d1ff');
   }
 }
