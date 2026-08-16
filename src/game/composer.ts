@@ -142,12 +142,18 @@ function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: 
 function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: () => number): void {
   const m = plan.mechanics;
   const roll = rng();
-  if (m.lasers && roll < 0.08) {
+  if (m.crushers && roll < 0.05) {
+    // A block that slams down onto the path — pass under on the up-beat.
+    b.hazard({ kind: 'crusher', x: x - 1, y: y - 4, w: 2, h: 2, axis: 'y', range: 3, speed: 170 });
+  } else if (m.projectiles && roll < 0.1) {
+    // A turret raining timed shots down the column — cross between them.
+    b.hazard({ kind: 'shooter', x, y: y - 4, w: 1, h: 1, dirX: 0, dirY: 1, interval: 1.4, speed: 150 });
+  } else if (m.lasers && roll < 0.16) {
     // A vertical beam over the path — cross it on the off-beat (timing).
     b.hazard({ kind: 'laser', x, y: y - 3, w: 1, h: 4, onTime: 1.0, offTime: 1.1, phase: rng() });
-  } else if (m.blades && roll < 0.18) {
+  } else if (m.blades && roll < 0.24) {
     b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 200 });
-  } else if (m.fakes && roll < 0.36) {
+  } else if (m.fakes && roll < 0.42) {
     b.spike(x, y, { harmless: true }); // looks deadly, isn't
   } else if (m.hidden && roll < 0.46) {
     b.spike(x, y, { hiddenUntilNear: true });

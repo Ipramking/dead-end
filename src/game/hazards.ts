@@ -23,7 +23,7 @@ import { TILE } from '../core/constants';
 import type { PhysicsBody } from '../physics/PhysicsBody';
 import type { DeathCause } from '../core/types';
 
-export type HazardKind = 'spike' | 'blade' | 'zone' | 'laser';
+export type HazardKind = 'spike' | 'blade' | 'zone' | 'laser' | 'crusher' | 'shooter';
 
 export interface HazardSpec {
   kind: HazardKind;
@@ -56,6 +56,20 @@ export interface HazardSpec {
   onTime?: number;
   offTime?: number;
   phase?: number;
+
+  // shooter (projectile emitter)
+  interval?: number; // seconds between shots
+  dirX?: number;     // fire direction (unit-ish)
+  dirY?: number;
+}
+
+/** A live projectile fired by a shooter hazard. */
+export interface Projectile {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
 }
 
 export class Hazard {
@@ -79,6 +93,7 @@ export class Hazard {
   private readonly onTime: number;
   private readonly offTime: number;
   private readonly lphase: number;
+  private fireTimer = 0;
 
   constructor(spec: HazardSpec) {
     this.spec = spec;
@@ -86,8 +101,12 @@ export class Hazard {
     this.onTime = spec.onTime ?? 1.1;
     this.offTime = spec.offTime ?? 1.0;
     this.lphase = spec.phase ?? 0;
-    const dw = spec.kind === 'blade' ? 1.2 : 1;
-    const dh = spec.kind === 'spike' ? 0.6 : spec.kind === 'blade' ? 1.2 : spec.kind === 'laser' ? 4 : 1;
+    const dw = spec.kind === 'blade' ? 1.2 : spec.kind === 'crusher' ? 2 : 1;
+    const dh = spec.kind === 'spike' ? 0.6
+      : spec.kind === 'blade' ? 1.2
+      : spec.kind === 'laser' ? 4
+      : spec.kind === 'crusher' ? 2
+      : 1;
     this.w = (spec.w ?? dw) * TILE;
     this.h = (spec.h ?? dh) * TILE;
     this.x = spec.x * TILE;
@@ -110,8 +129,8 @@ export class Hazard {
   update(dt: number, body: PhysicsBody): void {
     this.t += dt;
 
-    // Blade movement (ping-pong) + spin.
-    if (this.kind === 'blade' && this.spec.axis && this.spec.range) {
+    // Blade / crusher movement (ping-pong) + spin.
+    if ((this.kind === 'blade' || this.kind === 'crusher') && this.spec.axis && this.spec.range) {
       const range = this.spec.range * TILE;
       const speed = this.spec.speed ?? 80;
       const period = (range * 2) / speed;
@@ -149,8 +168,28 @@ export class Hazard {
     return p < this.onTime;
   }
 
+  /** A shooter is due to fire — returns the projectile, else null. */
+  tickShooter(dt: number): Projectile | null {
+    if (this.kind !== 'shooter') return null;
+    this.fireTimer += dt;
+    const interval = this.spec.interval ?? 1.6;
+    if (this.fireTimer < interval) return null;
+    this.fireTimer = 0;
+    const speed = this.spec.speed ?? 130;
+    const dx = this.spec.dirX ?? -1;
+    const dy = this.spec.dirY ?? 0;
+    return {
+      x: this.x + this.w / 2,
+      y: this.y + this.h / 2,
+      vx: dx * speed,
+      vy: dy * speed,
+      life: 5,
+    };
+  }
+
   isLethalNow(): boolean {
     if (this.spec.harmless) return false;
+    if (this.kind === 'shooter') return false; // the emitter itself is safe
     if (this.kind === 'laser' && !this.laserOn()) return false;
     if (!this.armed) return false;
     if (this.retracted) return false;
@@ -182,7 +221,7 @@ export class Hazard {
   }
 
   cause(): DeathCause {
-    return this.kind === 'blade' ? 'crush' : 'spike';
+    return this.kind === 'blade' || this.kind === 'crusher' ? 'crush' : 'spike';
   }
 
   // ── rendering ─────────────────────────────────────────────
@@ -202,6 +241,35 @@ export class Hazard {
 
     // Fake hazards read a touch dimmer — a *possible* subtle tell (design §14).
     const alpha = this.spec.harmless ? 0.72 : 1;
+
+    if (this.kind === 'crusher') {
+      // A heavy block with a toothed danger face.
+      g.fillStyle(0x2b2f3e, 1);
+      g.fillRect(this.x, this.y, this.w, this.h);
+      g.lineStyle(2, this.color, 0.9);
+      g.strokeRect(this.x, this.y, this.w, this.h);
+      g.fillStyle(this.color, 0.9);
+      const teeth = Math.max(2, Math.round(this.w / (TILE / 2)));
+      const tw = this.w / teeth;
+      for (let i = 0; i < teeth; i++) {
+        const bx = this.x + i * tw;
+        g.fillTriangle(bx, this.bottom, bx + tw / 2, this.bottom + 7, bx + tw, this.bottom);
+      }
+      return;
+    }
+
+    if (this.kind === 'shooter') {
+      // A small turret nub (the emitter itself is harmless).
+      const cx = this.x + this.w / 2;
+      const cy = this.y + this.h / 2;
+      g.fillStyle(0x2b2f3e, 1);
+      g.fillCircle(cx, cy, 6);
+      g.fillStyle(this.color, 0.9);
+      const dx = this.spec.dirX ?? -1;
+      const dy = this.spec.dirY ?? 0;
+      g.fillRect(cx + dx * 4 - 2, cy + dy * 4 - 2, 4, 4);
+      return;
+    }
 
     if (this.kind === 'laser') {
       const on = this.laserOn();

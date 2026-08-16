@@ -5,6 +5,8 @@ import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
 import { LEVEL_04 } from './levels/level04';
 import { biomeFor } from './biomes';
+import { PhysicsBody } from '../physics/PhysicsBody';
+import type { LevelData } from '../core/types';
 
 describe('checkpoints — where you land when you run out of hearts', () => {
   const lm = new LevelManager();
@@ -55,6 +57,24 @@ describe('switches, doors, teleporters', () => {
     expect(lvl.switches.length).toBe(1);
     expect(lvl.teleporters.length).toBe(1);
     expect(lvl.teleporters[0].toX).toBe(35);
+  });
+});
+
+describe('projectiles — shooters spawn shots that can kill', () => {
+  it('a shooter fires down its column and the projectile hits the player', () => {
+    const data: LevelData = {
+      id: 1, name: 't', world: 1,
+      grid: ['....', '....', '####'],
+      hazards: [{ kind: 'shooter', x: 1, y: 0, w: 1, h: 1, dirX: 0, dirY: 1, interval: 0.1, speed: 200 }],
+    };
+    const lvl = new Level(data);
+    const body = new PhysicsBody(38, 30, 20, 20); // under the turret column
+    let hit = false;
+    for (let i = 0; i < 120 && !hit; i++) {
+      lvl.updateHazards(1 / 120, body);
+      if (lvl.hazardHit(body) === 'crush') hit = true;
+    }
+    expect(hit).toBe(true);
   });
 });
 

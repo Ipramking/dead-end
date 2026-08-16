@@ -63,6 +63,25 @@ describe('deceptive hazards (design §5) — same look, different rules', () => 
     expect(h.isLethalNow()).toBe(false);
   });
 
+  it('a crusher is lethal on contact and moves on its cycle', () => {
+    const h = new Hazard({ kind: 'crusher', x: 5, y: 8, w: 2, h: 2, axis: 'y', range: 3, speed: 170 });
+    const b = new PhysicsBody(5 * TILE + 4, 8 * TILE + 4, 22, 30);
+    h.update(0.01, b);
+    expect(h.hits(b)).toBe(true);
+    const y0 = h.top;
+    for (let i = 0; i < 30; i++) h.update(0.02, b);
+    expect(Math.abs(h.top - y0)).toBeGreaterThan(4); // it travelled
+  });
+
+  it('a shooter is harmless itself but fires a projectile on its interval', () => {
+    const h = new Hazard({ kind: 'shooter', x: 5, y: 5, w: 1, h: 1, dirX: 0, dirY: 1, interval: 0.5, speed: 150 });
+    expect(h.isLethalNow()).toBe(false);
+    expect(h.tickShooter(0.2)).toBeNull();
+    const p = h.tickShooter(0.4)!; // 0.6s total ≥ interval
+    expect(p).not.toBeNull();
+    expect(p.vy).toBeGreaterThan(0); // firing downward
+  });
+
   it('a conditional hazard is lethal only while its channel matches', () => {
     const channels: Record<string, boolean> = { trap: false };
     const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, channel: 'trap' });
