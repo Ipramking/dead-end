@@ -29,6 +29,8 @@ export interface LevelMechanics {
   oneway: boolean;     // one-way platforms (jump up through, land on top)
   falling: boolean;    // platforms that drop away shortly after you stand
   lasers: boolean;     // toggling laser beams (timing)
+  projectiles: boolean;// turrets that fire timed projectiles
+  crushers: boolean;   // slamming crusher blocks
 }
 
 export interface LevelPlan {
@@ -78,6 +80,8 @@ export function planFor(n: number): LevelPlan {
     oneway: level >= 25,
     falling: level >= 14,
     lasers: level >= 53,
+    projectiles: level >= 43,
+    crushers: level >= 106,
   };
 
   let special: LevelPlan['special'];

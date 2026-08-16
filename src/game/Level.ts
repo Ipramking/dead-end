@@ -14,7 +14,7 @@ import type { PhysicsBody } from '../physics/PhysicsBody';
 import type { SolidGrid } from '../physics/PhysicsWorld';
 import { biomeFor, type Biome } from './biomes';
 import { DynamicObject, type SwitchSpec, type TeleporterSpec } from './dynamics';
-import { Hazard, type HazardSpec } from './hazards';
+import { Hazard, type HazardSpec, type Projectile } from './hazards';
 import type { DeathCause } from '../core/types';
 
 interface Pt { x: number; y: number; }
@@ -64,9 +64,28 @@ export class Level implements SolidGrid {
     }
   }
 
-  /** Advance hazards (blade movement, arming, retracting) one fixed step. */
+  private projectiles: Projectile[] = [];
+  private projGfx?: Phaser.GameObjects.Graphics;
+
+  /** Advance hazards + shooters + live projectiles one fixed step. */
   updateHazards(dt: number, body: PhysicsBody): void {
-    for (const h of this.hazards) h.update(dt, body);
+    for (const h of this.hazards) {
+      h.update(dt, body);
+      const shot = h.tickShooter(dt);
+      if (shot) this.projectiles.push(shot);
+    }
+    // Move projectiles; drop expired, off-map, or ones that hit a wall.
+    for (const p of this.projectiles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+    }
+    this.projectiles = this.projectiles.filter((p) =>
+      p.life > 0 &&
+      p.x > -TILE && p.x < this.pixelWidth + TILE &&
+      p.y > -TILE && p.y < this.pixelHeight + TILE * 3 &&
+      !this.isSolid(Math.floor(p.x / TILE), Math.floor(p.y / TILE)),
+    );
   }
 
   /** Remove every hazard — the "make it easier" reward. */
@@ -169,6 +188,13 @@ export class Level implements SolidGrid {
     for (const h of this.hazards) {
       if (h.hits(body)) return h.cause();
     }
+    // Projectile hits (a small box around each shot).
+    const r = 6;
+    for (const p of this.projectiles) {
+      if (body.right > p.x - r && body.left < p.x + r && body.bottom > p.y - r && body.top < p.y + r) {
+        return 'crush';
+      }
+    }
     return null;
   }
 
@@ -203,6 +229,7 @@ export class Level implements SolidGrid {
     this.switchGfx = scene.add.graphics().setDepth(3);
     this.redrawSwitches();
     for (const h of this.hazards) h.draw(scene, this.biome.spike);
+    this.projGfx = scene.add.graphics().setDepth(5);
     this.portalView = this.drawPortal(scene);
   }
 
@@ -315,6 +342,16 @@ export class Level implements SolidGrid {
   update(tMs: number): void {
     for (const d of this.dynamics) d.syncView();
     for (const h of this.hazards) h.syncView();
+    if (this.projGfx) {
+      this.projGfx.clear();
+      this.projGfx.fillStyle(this.biome.spike, 1);
+      for (const p of this.projectiles) {
+        this.projGfx.fillCircle(p.x, p.y, 5);
+        this.projGfx.fillStyle(0xffffff, 0.5);
+        this.projGfx.fillCircle(p.x, p.y, 2);
+        this.projGfx.fillStyle(this.biome.spike, 1);
+      }
+    }
     this.redrawSwitches();
     if (!this.portalView) return;
     const p = 0.5 + 0.5 * Math.sin(tMs / 320);
