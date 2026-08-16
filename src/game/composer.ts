@@ -191,7 +191,27 @@ export function buildLevel(n: number): LevelData {
     const [fx, fy] = pathList[Math.floor(rng() * pathList.length)];
     if (!isEnd(fx, fy)) b.fakeCheckpoint(fx, fy);
   }
-  return b.toLevelData(n, `Level ${n}`);
+
+  const data = b.toLevelData(n, `Level ${n}`);
+
+  // A SKITTISH exit: the portal flees to 1–2 other reachable, FLOORED path
+  // tiles as you close in, then settles. Targets are on the guaranteed spine
+  // (so always reachable) and land on solid floor (so you can stand to catch
+  // it). Fair chase, deceptive surprise (design §7).
+  if (!peaceful && plan.mechanics.movingDoor && pathList.length > 12 && rng() < 0.45) {
+    const willBeFloored = (px: number, py: number) => !path.has(`${px},${py + 1}`);
+    const targets: Array<{ x: number; y: number }> = [];
+    for (let tries = 0; tries < 40 && targets.length < 2; tries++) {
+      const [fx, fy] = pathList[Math.floor(rng() * pathList.length)];
+      const far = (fx - portalX) ** 2 + (fy - portalY) ** 2 > 36; // >6 tiles from the real exit
+      if (far && !isEnd(fx, fy) && willBeFloored(fx, fy) && !targets.some((t) => t.x === fx && t.y === fy)) {
+        targets.push({ x: fx, y: fy });
+      }
+    }
+    if (targets.length) data.portalMoves = targets;
+  }
+
+  return data;
 }
 
 /** Optionally ferry / bridge a gap (moving platform or invisible bridge). */

@@ -35,6 +35,7 @@ export interface LevelMechanics {
   crushers: boolean;   // slamming crusher blocks
   triggered: boolean;  // traps that spring from what you DO (dawdle / sprint)
   fakePortal: boolean; // a decoy exit somewhere on the path
+  movingDoor: boolean; // a skittish exit that flees when approached
   checkpoints: boolean;// mid-level respawn flags
   fakeCheckpoint: boolean; // a decoy checkpoint
 }
@@ -108,6 +109,7 @@ export function planFor(n: number): LevelPlan {
     crushers: level >= 106,
     triggered: level >= 48,
     fakePortal: level >= 22,
+    movingDoor: level >= 70,
     checkpoints: level >= 40,
     fakeCheckpoint: level >= 57,
   };
