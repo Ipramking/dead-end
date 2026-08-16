@@ -59,9 +59,12 @@ export class DeathOverlay {
       .setDepth(1001)
       .setLetterSpacing(4);
 
+    // Shrink long messages so they never run off the screen edges.
+    const fit = Math.min(1, (width - 60) / Math.max(1, title.width));
+
     // Entrance: snap in with a tiny overshoot + screen kick handled by scene.
-    title.setScale(0.85);
-    this.scene.tweens.add({ targets: title, scale: 1, duration: 220, ease: 'Back.out' });
+    title.setScale(fit * 0.85);
+    this.scene.tweens.add({ targets: title, scale: fit, duration: 220, ease: 'Back.out' });
 
     this.group.push(v, title);
 

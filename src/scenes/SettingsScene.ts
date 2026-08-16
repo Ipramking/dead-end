@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLOR, FONT, hex, getPaletteColor } from '../core/theme';
 import { getGame } from '../core/GameManager';
-import { makeButton, veil } from '../ui/uiKit';
+import { makeButton } from '../ui/uiKit';
 import { VIEW } from '../core/constants';
 import { bus } from '../core/bus';
 
@@ -31,10 +31,14 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width } = VIEW;
+    const { width, height } = VIEW;
 
-    // Dark backdrop overlay to blur/obscure the paused caller scene.
-    veil(this, 0.88);
+    // FULLY OPAQUE backdrop so the paused caller scene (Menu/Game) is hidden,
+    // not bleeding through. Sits behind all settings UI.
+    this.add
+      .rectangle(width / 2, height / 2, width, height, COLOR.bg, 1)
+      .setScrollFactor(0)
+      .setDepth(-100);
 
     // Title
     this.add.text(width / 2, 45, 'SETTINGS', {
