@@ -105,10 +105,30 @@ export function buildLevel(n: number): LevelData {
 
   // Post-pass: every path tile gets a solid floor directly below, UNLESS the
   // tile below is itself path (a drop point). Floors are only added here, so
-  // nothing overwrites them.
+  // nothing overwrites them. Some floor tiles become TRAPDOORS: they look
+  // exactly like solid floor but are a `falling` platform that drops out once
+  // you stand on it, leaving a 1-tile hole to a void. Only placed with solid
+  // floor on BOTH sides (so it's crossable by not dawdling / a small hop) and
+  // never under spawn or the portal — fair by construction, deadly by surprise.
+  const flooredNeighbour = (nx: number, ny: number) =>
+    path.has(`${nx},${ny}`) && !path.has(`${nx},${ny + 1}`);
+  const traps = new Set<string>();
   for (const key of path) {
     const [px, py] = key.split(',').map(Number);
-    if (!path.has(`${px},${py + 1}`)) b.set(px, py + 1, '#');
+    if (path.has(`${px},${py + 1}`)) continue; // a drop point — no floor here
+    const isEndTile = (px === spawnX && py === spawnY) || (px === portalX && py === portalY);
+    const canTrapdoor =
+      !peaceful && plan.mechanics.trapdoor && !isEndTile &&
+      Math.abs(px - spawnX) > 3 &&
+      flooredNeighbour(px - 1, py) && flooredNeighbour(px + 1, py) &&
+      !traps.has(`${px - 1},${py}`) && !traps.has(`${px + 1},${py}`) && // no adjacent trapdoors
+      rng() < 0.06;
+    if (canTrapdoor) {
+      b.dynamic({ type: 'falling', x: px, y: py + 1, w: 1, h: 0.5, breakDelay: 0.4, respawn: 2.5 });
+      traps.add(`${px},${py}`);
+    } else {
+      b.set(px, py + 1, '#');
+    }
   }
 
   // Force floor under spawn + portal, then write the P/E chars LAST so the

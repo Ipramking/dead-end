@@ -28,6 +28,7 @@ export interface LevelMechanics {
   invisible: boolean;  // invisible (ghost) bridges over gaps
   oneway: boolean;     // one-way platforms (jump up through, land on top)
   falling: boolean;    // platforms that drop away shortly after you stand
+  trapdoor: boolean;   // a floor tile that LOOKS solid but drops out underfoot
   lasers: boolean;     // toggling laser beams (timing)
   projectiles: boolean;// turrets that fire timed projectiles
   crushers: boolean;   // slamming crusher blocks
@@ -83,6 +84,7 @@ export function planFor(n: number): LevelPlan {
     invisible: level >= 63,
     oneway: level >= 25,
     falling: level >= 14,
+    trapdoor: level >= 18,
     lasers: level >= 53,
     projectiles: level >= 43,
     crushers: level >= 106,
