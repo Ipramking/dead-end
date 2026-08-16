@@ -27,6 +27,7 @@ export interface LevelMechanics {
   blades: boolean;     // rotating blades
   invisible: boolean;  // invisible (ghost) bridges over gaps
   oneway: boolean;     // one-way platforms (jump up through, land on top)
+  shafts: boolean;     // vertical switchback shafts — climb up / drop down
   falling: boolean;    // platforms that drop away shortly after you stand
   trapdoor: boolean;   // a floor tile that LOOKS solid but drops out underfoot
   lasers: boolean;     // toggling laser beams (timing)
@@ -99,6 +100,7 @@ export function planFor(n: number): LevelPlan {
     delayed: level >= 41,
     invisible: level >= 63,
     oneway: level >= 25,
+    shafts: level >= 45,
     falling: level >= 14,
     trapdoor: level >= 18,
     lasers: level >= 53,

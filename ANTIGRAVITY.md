@@ -1,6 +1,48 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 9 (current) — SELL the deception (render the traps' tells)
+> ## ROUND 10 (current) — ship the platforms + the polish you skipped
+> Round 9 (trap tells + audio stings) is **merged to `master`** — thank you, it
+> reads great. Two bugs were fixed on merge (noted so you can learn the seam):
+> (1) your update handler called `h.update()`/`d.update()`, but GameScene's fixed
+> step ALREADY advances hazards/dynamics via `Level.updateHazards/updateDynamics`
+> — that double-stepped the sim (blades/movers/timers ran 2×). Tells now run on
+> `POST_UPDATE`, **read-only** — never call `.update()` on a gameplay object.
+> (2) `initTells` added a `gravity:flip` bus listener every level with no cleanup;
+> now unsubscribed on `SHUTDOWN`. Always pair `bus.on(...)` with the unsub it
+> returns, tied to scene SHUTDOWN.
+>
+> Round 8 was never delivered (no `feat/antigravity-8` branch) — those platform
+> items are this round. Branch `feat/antigravity-10` off latest `master`. Same
+> hands-off rules (no gameplay/geometry/content files; layer via bus + `getGame()`
+> seams). **You own real-hardware work I can't do here** (no device/Playwright):
+>
+> 1. **Tauri desktop — actually set it up.** Only script aliases exist; there is NO
+>    `src-tauri/` or `tauri.conf.json` and no `@tauri-apps` deps. Init Tauri, point
+>    it at the Vite `dist` build, get the Windows desktop app to build + launch with
+>    correct window sizing/input. Document exact commands in the PR.
+> 2. **Android APK smoke-test.** The Capacitor `android/` project is scaffolded but
+>    never built. `npx cap sync` → build a debug APK → confirm it launches, touch
+>    controls work, viewport fits, safe areas respected. Note the commands.
+> 3. **App icon + splash** — one on-brand icon/splash wired for both Android + Tauri.
+> 4. **On-device audio + character review** — play through on a phone AND desktop;
+>    confirm music/SFX/voice/stings aren't harsh or repetitive, balance levels, use
+>    `difficulty` on `level:start` for per-phase variation; confirm idle/run/jump/
+>    fall/land read correctly.
+> 5. **Mobile UX pass** — touch-control size/placement on a real phone; nothing
+>    overlaps the playfield.
+>
+> Coming from my side (build against these once merged, don't block on them):
+> multi-directional **vertical shafts** (camera already handles tall levels — verify
+> it feels good climbing), a **relocating door**, and trap **combinations**. If a
+> shaft/room needs a camera or visual tell, that's yours next round.
+>
+> Builds green, `npm test` passes, PR to `master`. Flag any gameplay bug in the PR
+> rather than editing gameplay files.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 9 — SELL the deception (render the traps' tells)
 > The user wants the terrain itself to be the antagonist: spikes that pop out of
 > the floor, retract, hide in walls, appear on approach; safe-looking floor that
 > turns deadly; walls that move/crush; blades, projectiles, falling objects;
