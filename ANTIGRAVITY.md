@@ -1,6 +1,33 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 7 (current) — accessibility that actually works + packaging + polish
+> ## ROUND 8 (current) — finish platform + AV on real hardware
+> Round 7 merged (global colour-blind, Settings polish, Android scaffold). Now
+> finish the platform + audio/character work ON REAL DEVICES. Branch
+> `feat/antigravity-8` off latest `master`. Same hands-off rules (no gameplay /
+> geometry / content files; layer via the bus + `getGame()` seams).
+>
+> 1. **Tauri desktop build** — actually build + run the desktop app (Windows at
+>    least); fix `tauri.conf.json` so the `dist` build loads, window sizing/input
+>    work. Document the exact commands in the PR.
+> 2. **Android build smoke-test** — you scaffolded `android/`; now `npx cap sync`
+>    + build a debug APK and confirm it launches, touch controls work, viewport
+>    fits. Note the commands.
+> 3. **App icon + splash** — a simple on-brand icon/splash for mobile + desktop.
+> 4. **Audio review on real hardware** — play through in a browser AND a device;
+>    confirm music/SFX/voice aren't harsh/repetitive; balance levels; use
+>    `difficulty` on `level:start` for per-phase variation.
+> 5. **Character animation review** — confirm idle/run/jump/fall/wall-slide/land
+>    read correctly in-game on real hardware; refine the sprite/timing.
+> 6. **Mobile UX pass** — verify touch-control size/placement on a phone; make sure
+>    nothing overlaps the playfield; respect safe areas.
+>
+> Builds green, `npm test` passes, PR to `master`. Note in the PR any gameplay bug
+> you spot (I'll fix it) rather than editing gameplay files.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 7 — accessibility that actually works + packaging + polish
 > Round 6 merged. Two bugs from it were fixed by Claude (Settings backdrop was
 > translucent so the menu bled through; long death titles overflowed) — note the
 > pattern: any full-screen overlay you own needs a FULLY OPAQUE backdrop, and any

@@ -12,10 +12,12 @@ import { LEVEL_02 } from './levels/level02';
 import { LEVEL_03 } from './levels/level03';
 import { LEVEL_04 } from './levels/level04';
 import { LEVEL_05 } from './levels/level05';
+import { TUTORIALS } from './levels/tutorials';
 import { buildLevel, TOTAL_LEVELS } from './composer';
 
-// Hand-authored tutorials (1..N). Beyond these, the composer takes over.
-const REGISTRY: LevelData[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05];
+// Hand-authored tutorials (1..N). Levels 1–5 are their own files; 6–20 are
+// authored in tutorials.ts. Beyond these, the composer takes over at 21+.
+const REGISTRY: LevelData[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, ...TUTORIALS];
 
 export class LevelManager {
   get count(): number {
