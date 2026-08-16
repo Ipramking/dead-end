@@ -18,8 +18,8 @@ import type { Biome } from './biomes';
 
 // mover: solid, slides · fake: looks solid, isn't · vanish: blinks solid
 // breakable: crumbles when stood on · door: channel-toggled · ghost: solid
-// but INVISIBLE (invisible block / hidden platform, design §4)
-export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door' | 'ghost';
+// but INVISIBLE · oneway: solid only from above (jump up through, land on top)
+export type DynType = 'mover' | 'fake' | 'vanish' | 'breakable' | 'door' | 'ghost' | 'oneway';
 
 export interface DynamicSpec {
   type: DynType;
@@ -155,8 +155,14 @@ export class DynamicObject {
       case 'breakable': return !this.broken;
       case 'door': return !this.doorOpen();
       case 'ghost': return true; // solid but invisible
+      case 'oneway': return true; // physics resolves it one-directionally
       default: return true; // mover
     }
+  }
+
+  /** Solid only when landed on from above (jump up through it). */
+  get oneWay(): boolean {
+    return this.type === 'oneway';
   }
 
   private doorOpen(): boolean {
@@ -255,6 +261,18 @@ export class DynamicObject {
 
     if (this.type === 'door') {
       this.drawDoor(g);
+      return;
+    }
+
+    if (this.type === 'oneway') {
+      // A thin platform with a bright top surface (you land here) and a
+      // hollow, dashed underside (you can pass up through).
+      g.fillStyle(this._fill, 0.5);
+      g.fillRect(this.x, this.y + 2, this.w, this.h - 2);
+      g.fillStyle(0x00d1ff, 0.95);
+      g.fillRect(this.x, this.y, this.w, 3);
+      g.fillStyle(0x00d1ff, 0.4);
+      for (let dx = 2; dx < this.w - 2; dx += 6) g.fillRect(this.x + dx, this.y + this.h - 1, 3, 1);
       return;
     }
 

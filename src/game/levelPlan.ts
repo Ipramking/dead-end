@@ -26,6 +26,7 @@ export interface LevelMechanics {
   movers: boolean;     // moving platforms ferrying gaps
   blades: boolean;     // rotating blades
   invisible: boolean;  // invisible (ghost) bridges over gaps
+  oneway: boolean;     // one-way platforms (jump up through, land on top)
 }
 
 export interface LevelPlan {
@@ -72,6 +73,7 @@ export function planFor(n: number): LevelPlan {
     hidden: level >= 35,
     delayed: level >= 41,
     invisible: level >= 63,
+    oneway: level >= 25,
   };
 
   let special: LevelPlan['special'];
