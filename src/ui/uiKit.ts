@@ -88,7 +88,7 @@ export function makeButton(
 }
 
 /** A full-screen dark veil used behind overlays. */
-export function veil(scene: Phaser.Scene, alpha = 0.72): Phaser.GameObjects.Rectangle {
+export function veil(scene: Phaser.Scene, alpha = 1.0): Phaser.GameObjects.Rectangle {
   const { width, height } = scene.scale;
   return scene.add
     .rectangle(width / 2, height / 2, width, height, COLOR.bg, alpha)

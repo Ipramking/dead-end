@@ -334,8 +334,8 @@ class BackgroundFx {
 
     const overlayGroup = scene.add.group();
 
-    // Semi-transparent black veil
-    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x030305, 0.92)
+    // FULLY OPAQUE black backdrop
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x030305, 1.0)
       .setScrollFactor(0)
       .setDepth(1010);
     overlayGroup.add(bg);
@@ -350,6 +350,11 @@ class BackgroundFx {
       .setScrollFactor(0)
       .setDepth(1011)
       .setLetterSpacing(4);
+
+    const maxTextWidth = width - 40;
+    if (title.width > maxTextWidth) {
+      title.setScale(maxTextWidth / title.width);
+    }
     overlayGroup.add(title);
 
     // Blinking effect on calibration title
@@ -381,6 +386,10 @@ class BackgroundFx {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(1011);
+
+    if (mapping.width > maxTextWidth) {
+      mapping.setScale(maxTextWidth / mapping.width);
+    }
     overlayGroup.add(mapping);
 
     const prompt = scene.add.text(width / 2, height / 2 + 110 * scale, 'CLICK SCREEN OR PRESS ANY KEY TO INITIALIZE', {
@@ -392,6 +401,10 @@ class BackgroundFx {
       .setScrollFactor(0)
       .setDepth(1011)
       .setLetterSpacing(2);
+
+    if (prompt.width > maxTextWidth) {
+      prompt.setScale(maxTextWidth / prompt.width);
+    }
     overlayGroup.add(prompt);
 
     // Dismiss trigger
@@ -434,8 +447,8 @@ class BackgroundFx {
     const { width, height } = VIEW;
     const scale = getGame().save.get().settings.textScale ?? 1;
 
-    // Dark transparent backing veil
-    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 0.72)
+    // FULLY OPAQUE backing veil
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 1.0)
       .setScrollFactor(0)
       .setDepth(1005)
       .setAlpha(0);
@@ -453,6 +466,11 @@ class BackgroundFx {
       .setAlpha(0)
       .setScale(0.85);
 
+    const maxTextWidth = width - 40;
+    if (title.width > maxTextWidth) {
+      title.setScale((maxTextWidth / title.width) * 0.85);
+    }
+
     // Subtitle
     const sub = scene.add.text(width / 2, height / 2 + 30 * scale, 'SYSTEM COHERENT — HEALTH RESTORED', {
       fontFamily: FONT.body,
@@ -464,6 +482,10 @@ class BackgroundFx {
       .setDepth(1006)
       .setLetterSpacing(3)
       .setAlpha(0);
+
+    if (sub.width > maxTextWidth) {
+      sub.setScale(maxTextWidth / sub.width);
+    }
 
     // Portal success spark burst!
     const portal = (scene as any).level?.portal;
@@ -481,7 +503,7 @@ class BackgroundFx {
     scene.tweens.add({
       targets: title,
       alpha: 1,
-      scale: 1,
+      scale: title.scaleX === 0.85 ? 1 : title.scaleX, // scale up slightly or match target scale
       duration: 350,
       ease: 'Back.out'
     });
@@ -527,8 +549,8 @@ class BackgroundFx {
     const { width, height } = VIEW;
     const scale = getGame().save.get().settings.textScale ?? 1;
     
-    // Black cinematic background
-    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 0.9)
+    // FULLY OPAQUE black cinematic background
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 1.0)
       .setScrollFactor(0)
       .setDepth(1000);
 
@@ -549,6 +571,11 @@ class BackgroundFx {
       .setLetterSpacing(6)
       .setScale(0.85);
 
+    const maxTextWidth = width - 40;
+    if (title.width > maxTextWidth) {
+      title.setScale((maxTextWidth / title.width) * 0.85);
+    }
+
     // Subtitle text
     const sub = scene.add.text(width / 2, height / 2 + 30 * scale, subtitleStr, {
       fontFamily: FONT.body,
@@ -561,6 +588,10 @@ class BackgroundFx {
       .setLetterSpacing(4)
       .setAlpha(0);
 
+    if (sub.width > maxTextWidth) {
+      sub.setScale(maxTextWidth / sub.width);
+    }
+
     // Screen kick/shake on milestone entry
     const settings = getGame().save.get().settings;
     if (!isPeaceful && settings.screenShake && !settings.reducedMotion) {
@@ -570,7 +601,7 @@ class BackgroundFx {
     // Snappy entrance tween
     scene.tweens.add({
       targets: title,
-      scale: 1,
+      scale: title.scaleX === 0.85 ? 1 : title.scaleX,
       duration: 320,
       ease: 'Back.out',
     });
