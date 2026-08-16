@@ -53,6 +53,22 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect(any).toBe(true);
   });
 
+  it('skittish exits flee only to reachable, floored path tiles', () => {
+    let found = false;
+    for (let n = 70; n <= 160 && !found; n++) {
+      const d = buildLevel(n);
+      if (!d.portalMoves || d.portalMoves.length === 0) continue;
+      found = true;
+      // The level is still solvable, and every flee target lands on solid floor
+      // (so you can stand on it to catch the door once it settles).
+      expect(portalReachable(d)).toBe(true);
+      for (const t of d.portalMoves) {
+        expect(d.grid[t.y + 1]?.[t.x], `flee target ${t.x},${t.y} floored`).toBe('#');
+      }
+    }
+    expect(found).toBe(true);
+  });
+
   it('level 250 is the peaceful finale — no traps', () => {
     const finale = buildLevel(250);
     expect((finale.hazards ?? []).length).toBe(0);

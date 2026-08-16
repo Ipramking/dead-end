@@ -221,6 +221,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       this.die(hazard);
       return;
     }
+    // A skittish exit darts away as you close in — until it runs out of moves.
+    if (this.level.fleePortal(this.player.body)) {
+      getGame().speak('Almost.');
+      bus.emit('portal', { level: getGame().save.get().currentLevel });
+      if (getGame().save.get().settings.screenShake) this.cameras.main.shake(140, 0.005);
+    }
     if (this.level.reachedPortal(this.player.body)) {
       this.complete();
       return;

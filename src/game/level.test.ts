@@ -77,6 +77,32 @@ describe('fake portals — decoy exits', () => {
   });
 });
 
+describe('skittish exit — the relocating door', () => {
+  // Flat floor on row 1; real exit 'E' at tile (5,0), one flee target at (9,0).
+  const data: LevelData = {
+    id: 1, name: 't', world: 1,
+    grid: ['P....E...#', '#########'],
+    portalMoves: [{ x: 8, y: 0 }],
+  };
+  const at = (tx: number, ty: number) =>
+    new PhysicsBody(tx * TILE + TILE / 2 - 11, ty * TILE + TILE / 2 - 15, 22, 30);
+
+  it('flees when approached, then settles and is catchable', () => {
+    const lvl = new Level(data);
+    const approach = at(5, 0); // ~on the exit, but we check flee first (as GameScene does)
+    expect(lvl.fleePortal(approach)).toBe(true);  // darts away to (8,0)
+    expect(lvl.fleePortal(approach)).toBe(false); // no moves left, and you're not near the new spot
+    const chase = at(8, 0);
+    expect(lvl.fleePortal(chase)).toBe(false);    // out of moves — it holds still now
+    expect(lvl.reachedPortal(chase)).toBe(true);  // caught at its resting place
+  });
+
+  it('a normal exit never flees', () => {
+    const lvl = new Level({ id: 1, name: 't', world: 1, grid: ['P...E', '#####'] });
+    expect(lvl.fleePortal(at(4, 0))).toBe(false);
+  });
+});
+
 describe('checkpoints — mid-level respawn (and decoys)', () => {
   it('activating a checkpoint moves the respawn point', () => {
     const data: LevelData = {

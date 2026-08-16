@@ -48,6 +48,9 @@ export class Level implements SolidGrid {
   private cpGfx?: Phaser.GameObjects.Graphics;
   private switchGfx?: Phaser.GameObjects.Graphics;
   private portalView?: Phaser.GameObjects.Container;
+  /** Skittish-exit flee targets (pixel centres) and how many remain. */
+  private portalMoves: Pt[] = [];
+  private fleeIndex = 0;
 
   constructor(readonly data: LevelData) {
     this.rows = data.grid.length;
@@ -72,6 +75,25 @@ export class Level implements SolidGrid {
     for (const p of data.fakePortals ?? []) this.fakePortals.push({ x: p.x, y: p.y });
     for (const p of data.checkpoints ?? []) this.checkpoints.push({ x: p.x, y: p.y });
     for (const p of data.fakeCheckpoints ?? []) this.fakeCheckpoints.push({ x: p.x, y: p.y });
+    // Skittish exit: store flee targets as pixel centres.
+    for (const p of data.portalMoves ?? [])
+      this.portalMoves.push({ x: p.x * TILE + TILE / 2, y: p.y * TILE + TILE / 2 });
+  }
+
+  /** If the exit is skittish and the player is getting close while it still has
+   *  somewhere to flee, jump it to the next spot and return true. It flees at a
+   *  wider radius than {@link reachedPortal} catches, so it can't be caught until
+   *  it has run out of moves — then it settles and is beatable. */
+  fleePortal(body: PhysicsBody): boolean {
+    if (this.fleeIndex >= this.portalMoves.length) return false;
+    const dx = body.centerX - this.portal.x;
+    const dy = body.centerY - this.portal.y;
+    if (Math.hypot(dx, dy) > TILE * 2.4) return false;
+    const next = this.portalMoves[this.fleeIndex++];
+    this.portal.x = next.x;
+    this.portal.y = next.y;
+    this.portalView?.setPosition(next.x, next.y);
+    return true;
   }
 
   private touchingTile(body: PhysicsBody, p: Pt): boolean {
