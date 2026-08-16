@@ -62,6 +62,23 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   }
 
   create(): void {
+    // Phaser REUSES the scene instance on restart/re-entry, so class-field
+    // flags survive from the previous level. Reset them or the next level can
+    // boot into a stuck state (found by Antigravity — real bug).
+    this.paused = false;
+    this.dying = false;
+    this.completing = false;
+    this.questioning = false;
+    this.capturingDeathSay = false;
+    this.pendingSay = null;
+    this.idleTime = 0;
+    this.idleAsked = false;
+    this.gravityCooldown = 0;
+    this.teleCooldown = 0;
+    this.platesFired.clear();
+    this.reverseIndicator = undefined;
+    this.reverseTimer = undefined;
+
     const game = getGame();
     const levelNum = game.save.get().currentLevel;
 
@@ -381,6 +398,10 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     g.activeControls = null;
     this.hud?.destroy();
     this.toast?.destroy();
+    this.reverseIndicator?.destroy();
+    this.reverseIndicator = undefined;
+    this.reverseTimer?.remove();
+    this.reverseTimer = undefined;
   }
 
   // ── GameplayHooks: MASSIVE question consequences (spec §11) ──
