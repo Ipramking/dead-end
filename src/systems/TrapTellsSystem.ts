@@ -37,8 +37,10 @@ class TrapTellsSystem {
       }
     }
 
-    // Bind gravity flip camera rotation spin (unless reducedMotion is on)
-    bus.on('gravity:flip', () => {
+    // Bind gravity flip camera rotation spin (unless reducedMotion is on).
+    // Removed on SHUTDOWN below so it doesn't leak / fire on a dead scene's
+    // camera the next time gravity flips.
+    const onGravityFlip = () => {
       const settings = getGame().save.get().settings;
       if (!settings.reducedMotion) {
         cam.setRotation(0);
@@ -50,7 +52,9 @@ class TrapTellsSystem {
           onComplete: () => cam.setRotation(0)
         });
       }
-    });
+    };
+    const unsubGravity = bus.on('gravity:flip', onGravityFlip);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubGravity);
 
     // ── Patch Hazards ──
     for (const h of level.hazards ?? []) {
@@ -322,19 +326,20 @@ class TrapTellsSystem {
       };
     }
 
-    // ── Hook Scene Update loop for animations ──
-    const updateTells = (time: number, delta: number) => {
-      const dt = delta / 1000;
+    // ── Hook the scene's POST-UPDATE so we read hazard/dynamic state AFTER
+    //    GameScene's fixed physics step advanced it (never before/again). ──
+    const updateTells = (time: number, _delta: number) => {
       const settings = getGame().save.get().settings;
       const shake = settings.screenShake;
       const reduced = settings.reducedMotion;
 
-      // 1. Update Hazards
+      // 1. Read Hazards (GameScene's fixed step already advanced them — we
+      //    only READ here, never call h.update, or the sim runs twice).
       for (const h of level.hazards ?? []) {
-        h.update(dt, (scene as any).player.body);
-
-        // Snap pop-out tell on trigger spring
-        if (h.justSprang && !h.justSprangTracked) {
+        // Snap pop-out tell when a triggered spike latches. Use the persistent
+        // `armed` latch (not the momentary justSprang) so a spring is never
+        // missed on a frame that ran multiple fixed sub-steps.
+        if (h.spec.trigger && h.armed && !h.justSprangTracked) {
           h.justSprangTracked = true;
           h.offsetY = h.h;
 
@@ -439,10 +444,8 @@ class TrapTellsSystem {
         }
       }
 
-      // 2. Update Dynamics
+      // 2. Read Dynamics (already advanced by GameScene's fixed step).
       for (const d of level.dynamics ?? []) {
-        d.update(dt);
-
         // Breakable shudder & crumb particles
         if (d.type === 'breakable') {
           if (d.breakProgress > 0 && d.breakProgress < 1) {
@@ -498,9 +501,9 @@ class TrapTellsSystem {
       }
     };
 
-    scene.events.on('update', updateTells);
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, updateTells);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      scene.events.off('update', updateTells);
+      scene.events.off(Phaser.Scenes.Events.POST_UPDATE, updateTells);
     });
   }
 }
