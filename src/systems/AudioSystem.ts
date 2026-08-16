@@ -92,6 +92,9 @@ class AudioSystem {
       this.playSpeakSFX();
     });
     bus.on('gravity:flip', () => this.playGravityFlipSFX());
+    bus.on('trap:sting' as any, (payload: any) => {
+      this.playTrapSting(payload?.type);
+    });
 
     // Listen to UI clicks via custom buttons pointerup if possible, or we can listen to click events.
     window.addEventListener('pointerup', (e) => {
@@ -411,7 +414,49 @@ class AudioSystem {
   }
 
   private playGravityFlipSFX() {
-    this.playSimpleSFX(380, 90, 0.35, 'sine', 0.3);
+    if (this.currentDifficulty >= 5) {
+      this.playSimpleSFX(380, 70, 0.45, 'sawtooth', 0.22);
+      this.playSimpleSFX(400, 100, 0.45, 'sine', 0.15);
+      if (this.ctx) {
+        this.playNoiseSFX(this.ctx.currentTime, 0.08, 600, 0.12);
+      }
+    } else {
+      this.playSimpleSFX(380, 90, 0.35, 'sine', 0.3);
+    }
+  }
+
+  private playTrapSting(type?: string) {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const diff = this.currentDifficulty;
+
+    if (type === 'pop-out') {
+      if (diff >= 7) {
+        this.playSimpleSFX(1600, 300, 0.14, 'sawtooth', 0.28);
+        this.playNoiseSFX(now, 0.08, 1200, 0.22);
+      } else {
+        this.playSimpleSFX(1200, 400, 0.1, 'triangle', 0.24);
+      }
+    } else if (type === 'crush-windup') {
+      if (diff >= 7) {
+        this.playSimpleSFX(70, 190, 0.45, 'square', 0.26);
+      } else {
+        this.playSimpleSFX(90, 140, 0.35, 'sine', 0.22);
+      }
+    } else if (type === 'laser-charge') {
+      if (diff >= 7) {
+        this.playSimpleSFX(500, 1500, 0.3, 'sawtooth', 0.14);
+      } else {
+        this.playSimpleSFX(600, 1100, 0.25, 'sine', 0.18);
+      }
+    } else if (type === 'projectile') {
+      if (diff >= 7) {
+        this.playSimpleSFX(400, 100, 0.18, 'triangle', 0.18);
+        this.playNoiseSFX(now, 0.04, 1800, 0.08);
+      } else {
+        this.playSimpleSFX(450, 150, 0.14, 'sine', 0.18);
+      }
+    }
   }
 
   private playUiClickSFX() {

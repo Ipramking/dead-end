@@ -23,6 +23,7 @@ import './fx/DeathFx';
 import './fx/BackgroundFx';
 import './fx/CharacterSkin';
 import './systems/ColorblindSystem';
+import './systems/TrapTellsSystem';
 
 // Create the persistent game brain up front (loads save + Baby scripts).
 getGame();
