@@ -1,17 +1,18 @@
 // ─────────────────────────────────────────────────────────────
-// LEVEL COMPOSER  (design sheet §15, §16 — 250 levels from few pieces)
-// buildLevel(n) deterministically assembles a NON-LINEAR level from the
-// module vocabulary. Fairness (§14) is guaranteed by construction:
-// we lay a continuous floored PATH the player can always walk (with only
-// jumpable gaps and 1-tile steps), snaking right/up/left/down, then
-// decorate it with AVOIDABLE deception that never blocks the spine.
+// LEVEL COMPOSER  (design §15, §16 — 250 levels from few pieces)
+// buildLevel(n) reads planFor(n) and deterministically assembles a
+// NON-LINEAR level from the module vocabulary. Fairness (§14) is
+// guaranteed by construction: a continuous floored PATH the player can
+// always walk (jumpable gaps + 1-tile steps), snaking right/up/left/down,
+// then decorated with AVOIDABLE deception scaled by the plan.
 //
-// Deterministic (seed = level number) so a level is identical every
-// attempt — brutal, but learnable. Mechanics unlock on a difficulty ramp.
+// Deterministic (seed = level number) → a level is identical every
+// attempt, so it is learnable however brutal.
 // ─────────────────────────────────────────────────────────────
 
 import type { LevelData } from '../core/types';
 import { GridBuilder } from './modules';
+import { planFor, type LevelPlan } from './levelPlan';
 
 export const TOTAL_LEVELS = 250;
 
@@ -24,118 +25,124 @@ function makeRng(seed: number): () => number {
   };
 }
 
-interface Tier {
-  cols: number;
-  rows: number;
-  length: number;      // path segments
-  gapMax: number;      // widest jumpable gap (tiles)
-  pUp: number; pDown: number; pTurn: number; pGap: number;
-  hazardChance: number;
-  fakes: boolean;      // fake spikes unlocked
-  hidden: boolean;     // hidden/delayed spikes
-  movers: boolean;     // moving platforms over gaps
-}
-
-function tierFor(n: number): Tier {
-  const t = Math.min(1, n / 200); // 0..1 ramp
-  return {
-    cols: Math.min(72, 40 + Math.floor(n / 6)),
-    rows: Math.min(34, 20 + Math.floor(n / 12)),
-    length: 22 + Math.floor(n / 3),
-    gapMax: n < 10 ? 1 : n < 40 ? 2 : 3,
-    pUp: 0.16 + t * 0.06,
-    pDown: 0.12 + t * 0.06,
-    pTurn: n < 15 ? 0.04 : 0.09 + t * 0.06, // backtracking/loops later
-    pGap: 0.14 + t * 0.18,
-    hazardChance: 0.1 + t * 0.4,
-    fakes: n >= 30,     // the game wakes at 30 — deception begins
-    hidden: n >= 50,
-    movers: n >= 20,
-  };
-}
-
 /** Build a level for a 1-based level number. */
 export function buildLevel(n: number): LevelData {
   const rng = makeRng(Math.imul(n, 2654435761) >>> 0);
-  const tier = tierFor(n);
-  const b = new GridBuilder(tier.cols, tier.rows);
+  const plan = planFor(n);
+  const b = new GridBuilder(plan.cols, plan.rows);
 
-  // Lay a 2-thick platform under a walk tile.
-  const floor = (x: number, y: number) => { b.set(x, y + 1, '#'); b.set(x, y + 2, '#'); };
-  const walk = (x: number, y: number) => { b.set(x, y, '.'); floor(x, y); };
+  const peaceful = plan.special === 'peaceful';
+  const nl = peaceful ? 0.04 : plan.nonlinearity;
+  const pUp = 0.12 + nl * 0.12;
+  const pDown = 0.1 + nl * 0.1;
+  const pTurn = nl * 0.13; // backtracking / loops grow with progression
+  const pGap = peaceful ? 0.06 : 0.14 + nl * 0.18;
+  const hazardChance = plan.pathLength > 0 ? Math.min(0.55, plan.trapTarget / plan.pathLength) : 0;
+
+  // Mark walk tiles first; floors are laid in a post-pass so a weaving path
+  // can never erase the floor supporting an earlier pass.
+  const path = new Set<string>();
+  const pathList: Array<[number, number]> = [];
+  const walk = (x: number, y: number) => {
+    b.set(x, y, '.');
+    path.add(`${x},${y}`);
+    pathList.push([x, y]);
+  };
 
   let x = 3;
-  let y = tier.rows - 5;
+  let y = plan.rows - 5;
   let dir: 1 | -1 = 1;
   const spawnX = x;
   const spawnY = y;
   walk(x, y);
   let lastGapLanding = -10;
 
-  for (let i = 0; i < tier.length; i++) {
-    // Turn near the edges to stay in bounds (creates backtracking).
-    if (x <= 2) { dir = 1; }
-    if (x >= tier.cols - 3) { dir = -1; }
+  for (let i = 0; i < plan.pathLength; i++) {
+    if (x <= 2) dir = 1;
+    if (x >= plan.cols - 3) dir = -1;
 
     const r = rng();
-    if (r < tier.pUp && y > 4) {
-      // Step up one tile (a small, always-clearable hop).
+    if (r < pUp && y > 4) {
       x += dir; y -= 1; walk(x, y);
-    } else if (r < tier.pUp + tier.pDown && y < tier.rows - 5) {
-      // Drop down 1–2 tiles onto fresh floor.
+    } else if (r < pUp + pDown && y < plan.rows - 5) {
       x += dir; walk(x, y);
       y += 1 + (rng() < 0.4 ? 1 : 0);
       walk(x, y);
-    } else if (r < tier.pUp + tier.pDown + tier.pTurn) {
-      // Turn around — the route doubles back (§10 backtracking).
+    } else if (r < pUp + pDown + pTurn) {
       dir = (dir === 1 ? -1 : 1);
       x += dir; walk(x, y);
-    } else if (rng() < tier.pGap) {
-      // A jumpable gap (optionally ferried by a moving platform).
-      const gap = 1 + Math.floor(rng() * tier.gapMax);
+    } else if (rng() < pGap) {
+      const gap = 1 + Math.floor(rng() * plan.gapMax);
       const startX = x;
-      x += dir * (gap + 1);
-      x = Math.max(2, Math.min(tier.cols - 3, x));
+      x = Math.max(2, Math.min(plan.cols - 3, x + dir * (gap + 1)));
       walk(x, y);
       lastGapLanding = x;
-      if (tier.movers && gap >= 2 && rng() < 0.5) {
-        const mx = Math.min(startX, x) + 1;
-        b.dynamic({ type: 'mover', x: mx, y: y + 1, w: 2, h: 0.5, axis: 'x', range: gap, speed: 70 });
-      }
+      bridgeGap(b, plan, Math.min(startX, x) + 1, y, gap, rng);
     } else {
-      // A normal run.
       x += dir; walk(x, y);
     }
-    x = Math.max(2, Math.min(tier.cols - 3, x));
+    x = Math.max(2, Math.min(plan.cols - 3, x));
 
-    // Decorate with AVOIDABLE deception (never on the spawn tile, right after
-    // a gap landing, or on the final tile which becomes the portal).
-    if (i < tier.length - 1 && rng() < tier.hazardChance && x !== lastGapLanding && x > 4) {
-      decorate(b, x, y, tier, rng);
+    if (!peaceful && i < plan.pathLength - 1 && rng() < hazardChance && x !== lastGapLanding && x > 4) {
+      decorate(b, plan, x, y, rng);
     }
   }
 
-  // Place spawn + portal last so nothing overwrites them; keep them distinct.
-  b.spawn(spawnX, spawnY);
-  if (x === spawnX && y === spawnY) { x = Math.min(tier.cols - 3, spawnX + 3); walk(x, y); }
-  // Never leave a hazard sitting on the exit tile.
-  for (let k = b.hazards.length - 1; k >= 0; k--) {
-    if (b.hazards[k].x === x && b.hazards[k].y === y) b.hazards.splice(k, 1);
+  // The portal is the path tile FARTHEST from spawn (never adjacent to it).
+  let portalX = x;
+  let portalY = y;
+  let best = -1;
+  for (const [px, py] of pathList) {
+    const d = (px - spawnX) ** 2 + (py - spawnY) ** 2;
+    if (d > best) { best = d; portalX = px; portalY = py; }
   }
-  b.portal(x, y);
+
+  // Post-pass: every path tile gets a solid floor directly below, UNLESS the
+  // tile below is itself path (a drop point). Floors are only added here, so
+  // nothing overwrites them.
+  for (const key of path) {
+    const [px, py] = key.split(',').map(Number);
+    if (!path.has(`${px},${py + 1}`)) b.set(px, py + 1, '#');
+  }
+
+  // Force floor under spawn + portal, then write the P/E chars LAST so the
+  // floor writes can never clobber them.
+  b.set(spawnX, spawnY + 1, '#');
+  b.set(portalX, portalY + 1, '#');
+  for (let k = b.hazards.length - 1; k >= 0; k--) {
+    if (b.hazards[k].x === portalX && b.hazards[k].y === portalY) b.hazards.splice(k, 1);
+  }
+  b.spawn(spawnX, spawnY);
+  b.portal(portalX, portalY);
   return b.toLevelData(n, `Level ${n}`);
 }
 
-/** Place one avoidable hazard on/near a walk tile (a spike you jump over,
- *  a fake you can walk through, a hidden one that appears late). */
-function decorate(b: GridBuilder, x: number, y: number, tier: Tier, rng: () => number): void {
+/** Optionally ferry / bridge a gap (moving platform or invisible bridge). */
+function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: number, rng: () => number): void {
+  if (gap < 2) return;
+  const r = rng();
+  if (plan.mechanics.movers && r < 0.4) {
+    b.dynamic({ type: 'mover', x: mx, y: y + 1, w: 2, h: 0.5, axis: 'x', range: gap, speed: 70 });
+  } else if (plan.mechanics.invisible && r < 0.6) {
+    // An invisible bridge — the gap is crossable if you dare walk it (§4).
+    b.dynamic({ type: 'ghost', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5 });
+  }
+}
+
+/** Place one avoidable hazard on a walk tile (jump it, or learn it lies). */
+function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: () => number): void {
+  const m = plan.mechanics;
   const roll = rng();
-  if (tier.fakes && roll < 0.3) {
+  if (m.blades && roll < 0.12) {
+    b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 200 });
+  } else if (m.fakes && roll < 0.32) {
     b.spike(x, y, { harmless: true }); // looks deadly, isn't
-  } else if (tier.hidden && roll < 0.45) {
+  } else if (m.hidden && roll < 0.46) {
     b.spike(x, y, { hiddenUntilNear: true });
-  } else if (tier.hidden && roll < 0.55) {
-    b.spike(x, y, { armAfterPass: true }); // safe going, deadly coming back
+  } else if (m.delayed && roll < 0.56) {
+    b.spike(x, y, { armAfterPass: true }); // safe going, deadly returning
+  } else if (m.safeLand && roll < 0.62) {
+    b.spike(x, y, { landable: true });
   } else {
     b.spike(x, y); // a normal spike — hop it
   }
