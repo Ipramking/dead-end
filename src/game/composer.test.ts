@@ -1,46 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLevel, TOTAL_LEVELS } from './composer';
-import type { LevelData } from '../core/types';
-
-const cell = (grid: string[], x: number, y: number): string => grid[y]?.[x] ?? '#';
-
-const standable = (grid: string[], x: number, y: number): boolean =>
-  cell(grid, x, y) !== '#' && cell(grid, x, y + 1) === '#';
-
-/** Coarse platformer reachability: from a standable tile you can reach any
- *  standable tile within jump-up (≤3), fall-down (≤9) and horizontal (≤5,
- *  matching the run+jump distance). Catches a walled-off / isolated portal. */
-function portalReachable(data: LevelData): boolean {
-  const grid = data.grid;
-  const rows = grid.length;
-  const cols = grid[0].length;
-  let sx = -1, sy = -1, ex = -1, ey = -1;
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const c = grid[y][x];
-      if (c === 'P') { sx = x; sy = y; }
-      if (c === 'E') { ex = x; ey = y; }
-    }
-  }
-  if (sx < 0 || ex < 0) return false;
-
-  const seen = new Set<string>([`${sx},${sy}`]);
-  const q: Array<[number, number]> = [[sx, sy]];
-  while (q.length) {
-    const [x, y] = q.shift()!;
-    if (x === ex && y === ey) return true;
-    for (let ny = Math.max(0, y - 3); ny <= Math.min(rows - 1, y + 9); ny++) {
-      for (let nx = Math.max(0, x - 5); nx <= Math.min(cols - 1, x + 5); nx++) {
-        const key = `${nx},${ny}`;
-        if (seen.has(key)) continue;
-        if (!standable(grid, nx, ny)) continue;
-        seen.add(key);
-        q.push([nx, ny]);
-      }
-    }
-  }
-  return false;
-}
+import { portalReachable } from './reach';
 
 describe('level composer — 250 levels, always beatable (design §14, §15)', () => {
   it('is deterministic (same level number → identical layout)', () => {
@@ -78,6 +38,18 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     for (let n = 6; n < 22; n++) expect((buildLevel(n).fakePortals ?? []).length).toBe(0);
     let any = false;
     for (let n = 22; n <= 130 && !any; n++) if ((buildLevel(n).fakePortals ?? []).length > 0) any = true;
+    expect(any).toBe(true);
+  });
+
+  it('places floor trapdoors (1-wide falling tiles) that stay beatable', () => {
+    let any = false;
+    for (let n = 30; n <= 90 && !any; n++) {
+      const d = buildLevel(n);
+      if ((d.dynamics ?? []).some((x) => x.type === 'falling' && (x.w ?? 3) === 1)) {
+        any = true;
+        expect(portalReachable(d)).toBe(true); // the hole never walls off the exit
+      }
+    }
     expect(any).toBe(true);
   });
 
