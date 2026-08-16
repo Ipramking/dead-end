@@ -159,4 +159,95 @@ export const TUTORIALS: LevelData[] = [
     b.platform(25, 10, 3);       // ledge continues from the top step
     b.portal(26, 9);
   }),
+
+  // ── The deception primer (21–29): the tricks introduced gently and
+  //    FAIRLY, one at a time, before they turn lethal from level 30. ──
+
+  // 21 — Fake Floor: a platform that looks solid but isn't. Land on it and
+  //   you drop straight through — but the ground catches you. Learn to test.
+  L(21, 'Fake Floor', 24, (b) => {
+    floor(b, 0, 23);
+    b.spawn(2, 14);
+    b.dynamic({ type: 'fake', x: 10, y: 12, w: 3, h: 0.5 }); // the bait
+    b.platform(14, 12, 3); // the real footing
+    b.platform(18, 12, 4);
+    b.portal(20, 11);
+  }),
+
+  // 22 — Decoy Exit: two exits. One is a lie (it just mutters at you). The
+  //   real one is further on. Not every open door is a way out.
+  L(22, 'Decoy Exit', 24, (b) => {
+    floor(b, 0, 23);
+    b.spawn(2, 14);
+    b.fakePortal(11, 14);
+    b.portal(20, 14);
+  }),
+
+  // 23 — Blink: platforms that flicker in and out. Cross while they're here.
+  L(23, 'Blink', 26, (b) => {
+    floor(b, 0, 7);
+    b.spawn(2, 14);
+    b.dynamic({ type: 'vanish', x: 9, y: 13, w: 3, h: 0.5, onTime: 1.5, offTime: 1.0 });
+    b.dynamic({ type: 'vanish', x: 13, y: 13, w: 3, h: 0.5, onTime: 1.5, offTime: 1.0, phase: 0.9 });
+    floor(b, 17, 25);
+    b.portal(23, 14);
+  }),
+
+  // 24 — Crumble: platforms that fall away a beat after you stand on them.
+  //   Keep moving; don't linger.
+  L(24, 'Crumble', 26, (b) => {
+    floor(b, 0, 7);
+    b.spawn(2, 14);
+    b.dynamic({ type: 'breakable', x: 9, y: 14, w: 3, h: 0.5, breakDelay: 0.5, respawn: 2 });
+    b.dynamic({ type: 'breakable', x: 13, y: 14, w: 3, h: 0.5, breakDelay: 0.5, respawn: 2 });
+    floor(b, 17, 25);
+    b.portal(23, 14);
+  }),
+
+  // 25 — The Long Bridge: a wide gap with only a sliding platform to carry
+  //   you. Wait for it, ride it, step off.
+  L(25, 'The Long Bridge', 30, (b) => {
+    floor(b, 0, 7);
+    b.spawn(2, 14);
+    b.dynamic({ type: 'mover', x: 9, y: 14, w: 3, h: 0.5, axis: 'x', range: 8, speed: 80 });
+    floor(b, 22, 29);
+    b.portal(27, 14);
+  }),
+
+  // 26 — False Save: one checkpoint is real (it heals + moves your respawn);
+  //   the other is a decoy that only pretends. The game will lie to comfort you.
+  L(26, 'False Save', 26, (b) => {
+    floor(b, 0, 25);
+    b.spawn(2, 14);
+    b.fakeCheckpoint(9, 14);
+    b.checkpoint(16, 14);
+    b.portal(23, 14);
+  }),
+
+  // 27 — The Squeeze: a crusher on a timer. Read its rhythm, slip under.
+  L(27, 'The Squeeze', 26, (b) => {
+    floor(b, 0, 25);
+    b.spawn(2, 14);
+    b.hazard({ kind: 'crusher', x: 12, y: 5, w: 2, h: 6 });
+    b.portal(22, 14);
+  }),
+
+  // 28 — Threadneedle: everything at once — a spike, a mover, a blinker.
+  L(28, 'Threadneedle', 30, (b) => {
+    floor(b, 0, 6);
+    b.spawn(2, 14);
+    b.spike(4, 14);
+    b.dynamic({ type: 'mover', x: 7, y: 14, w: 3, h: 0.5, axis: 'x', range: 5, speed: 80 });
+    floor(b, 15, 17);
+    b.dynamic({ type: 'vanish', x: 19, y: 14, w: 3, h: 0.5, onTime: 1.4, offTime: 1.0 });
+    floor(b, 23, 29);
+    b.portal(27, 14);
+  }),
+
+  // 29 — Breathe: a calm, almost-empty walk. The quiet before it wakes up.
+  L(29, 'Breathe', 20, (b) => {
+    floor(b, 0, 19);
+    b.spawn(2, 14);
+    b.portal(16, 14);
+  }),
 ];

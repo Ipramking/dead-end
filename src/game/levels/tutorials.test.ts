@@ -25,9 +25,14 @@ function withDynamics(data: LevelData): string[] {
     if (d.type === 'mover' && d.axis === 'x') {
       const span = w + Math.round(d.range ?? 0);
       for (let i = 0; i <= span; i++) stamp(Math.round(d.x) + i, y);
-    } else if (d.type === 'oneway' || d.type === 'falling' || d.type === 'breakable') {
+    } else if (
+      d.type === 'oneway' || d.type === 'falling' ||
+      d.type === 'breakable' || d.type === 'vanish'
+    ) {
+      // Standable footing for at least part of the cycle — a fair route.
       for (let i = 0; i < w; i++) stamp(Math.round(d.x) + i, y);
     }
+    // 'fake' is intentionally NOT stamped: it's a lie you fall through.
   }
   return rows.map((r) => r.join(''));
 }
@@ -66,10 +71,10 @@ function portalReachable(data: LevelData): boolean {
   return false;
 }
 
-describe('hand-authored tutorials 6–20', () => {
-  it('cover levels 6..20 in order', () => {
+describe('hand-authored tutorials 6–29', () => {
+  it('cover levels 6..29 in order', () => {
     expect(TUTORIALS.map((t) => t.id)).toEqual(
-      Array.from({ length: 15 }, (_, i) => 6 + i),
+      Array.from({ length: 24 }, (_, i) => 6 + i),
     );
   });
 
