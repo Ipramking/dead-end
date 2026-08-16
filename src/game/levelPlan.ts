@@ -34,6 +34,7 @@ export interface LevelMechanics {
   projectiles: boolean;// turrets that fire timed projectiles
   crushers: boolean;   // slamming crusher blocks
   triggered: boolean;  // traps that spring from what you DO (dawdle / sprint)
+  combos: boolean;     // deliberately coordinated trap PAIRS (timing set-pieces)
   fakePortal: boolean; // a decoy exit somewhere on the path
   movingDoor: boolean; // a skittish exit that flees when approached
   checkpoints: boolean;// mid-level respawn flags
@@ -108,6 +109,7 @@ export function planFor(n: number): LevelPlan {
     projectiles: level >= 43,
     crushers: level >= 106,
     triggered: level >= 48,
+    combos: level >= 85,
     fakePortal: level >= 22,
     movingDoor: level >= 70,
     checkpoints: level >= 40,
