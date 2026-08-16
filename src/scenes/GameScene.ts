@@ -25,6 +25,8 @@ import { DeathOverlay } from '../ui/DeathOverlay';
 import { PauseOverlay } from '../ui/PauseOverlay';
 import { QuestionOverlay } from '../ui/QuestionOverlay';
 import type { GameplayHooks } from '../scripting/GameplayHooks';
+import type { PendingQuestion } from '../systems/QuestionSystem';
+import { applyEffect } from '../content/effects';
 
 export class GameScene extends Phaser.Scene implements GameplayHooks {
   private levels = new LevelManager();
@@ -134,6 +136,18 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.time.delayedCall(1300, () => this.tryAsk('start'));
     this.time.delayedCall(Phaser.Math.Between(4500, 8500), () => this.tryAsk('explore'));
 
+    // The game mutters to itself periodically once it's awake (Baby decides
+    // whether to actually speak, and a line may quietly do something).
+    this.time.addEvent({
+      delay: Phaser.Math.Between(14000, 22000),
+      loop: true,
+      callback: () => {
+        if (!this.paused && !this.dying && !this.completing && !this.questioning) {
+          getGame().events.fire('maybe_speak');
+        }
+      },
+    });
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
   }
 
@@ -146,14 +160,22 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     if (q) this.openQuestion(q);
   }
 
-  private openQuestion(q: { id: string; text: string; options: string[] }): void {
+  private openQuestion(q: PendingQuestion): void {
     this.questioning = true;
     if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.004);
     bus.emit('question:open', { id: q.id });
     this.questionOverlay.show(q, (choice) => {
-      // Consequences fire synchronously inside answerQuestion (on_answer hook).
       bus.emit('question:answer', { id: q.id, choice });
-      getGame().answerQuestion(q.id, choice);
+      if (q.effects && q.effects.length) {
+        // Pool question — the engine applies the effect + speaks the line.
+        applyEffect(q.effects[choice] ?? 'none', this);
+        const line = q.says?.[choice];
+        if (line) getGame().speak(line);
+        getGame().memory.set(`answered:${q.id}`, choice);
+      } else {
+        // Scripted question — the Baby brain handles it.
+        getGame().answerQuestion(q.id, choice);
+      }
       this.questioning = false;
     });
   }
@@ -449,12 +471,14 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   }
 
   addHazards(): void {
-    // Drop fresh teeth onto the path the player still has to cross.
+    // Drop fresh teeth a few tiles AHEAD of the player (avoidable — jump them),
+    // so it's fair in any composed level, not fixed to one layout.
+    const px = Math.floor(this.player.body.centerX / TILE);
+    const py = Math.floor(this.player.body.centerY / TILE);
+    const f = this.player.facing;
     this.level.addHazards([
-      { kind: 'spike', x: 19, y: 14, w: 1, h: 1, killInset: 5 },
-      { kind: 'spike', x: 20, y: 14, w: 1, h: 1, killInset: 5 },
-      { kind: 'spike', x: 28, y: 14, w: 1, h: 1, killInset: 5 },
-      { kind: 'spike', x: 29, y: 14, w: 1, h: 1, killInset: 5 },
+      { kind: 'spike', x: px + f * 3, y: py, w: 1, h: 1, killInset: 5 },
+      { kind: 'spike', x: px + f * 4, y: py, w: 1, h: 1, killInset: 5 },
     ], this);
     if (getGame().save.get().settings.screenShake) this.cameras.main.shake(220, 0.01);
   }

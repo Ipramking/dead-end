@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { BabyRuntime } from '../baby/runtime';
+import { bus } from './bus';
 import { SaveSystem } from '../systems/SaveSystem';
 import { MemorySystem } from '../systems/MemorySystem';
 import { HealthSystem } from '../systems/HealthSystem';
@@ -71,7 +72,8 @@ export class GameManager {
       say: (text) => this.say(text),
       currentLevel: () => this.save.get().currentLevel,
       isFirstRun: () => this.wasFirstRun,
-      enqueueQuestion: (id, text, options) => this.questions.enqueue(id, text, options),
+      enqueueQuestion: (id, text, options, effects, says) =>
+        this.questions.enqueue(id, text, options, effects, says),
       gameplay: () => this.gameplay,
     });
     this.baby.bindAll(host);
@@ -96,7 +98,13 @@ export class GameManager {
 
   private say(text: string): void {
     console.log('%c“' + text + '”', 'color:#a6a9b4;font-style:italic');
+    bus.emit('speak', { text });
     for (const fn of this.sayListeners) fn(text);
+  }
+
+  /** Public voice channel (used by pool-question answers + dialogue). */
+  speak(text: string): void {
+    this.say(text);
   }
 
   // ── convenience wiring the scenes use ─────────────────────

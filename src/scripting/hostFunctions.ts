@@ -13,6 +13,10 @@ import type { HealthSystem } from '../systems/HealthSystem';
 import type { MemorySystem } from '../systems/MemorySystem';
 import type { BehaviourSystem } from '../systems/BehaviourSystem';
 import type { GameplayHooks } from './GameplayHooks';
+import type { EffectToken } from '../content/effects';
+import { applyEffect } from '../content/effects';
+import { pickQuestion } from '../content/questionPool';
+import { pickLine } from '../content/dialoguePool';
 
 export interface HostContext {
   memory: MemorySystem;
@@ -24,8 +28,14 @@ export interface HostContext {
   currentLevel: () => number;
   /** Whether this is the player's very first run. */
   isFirstRun: () => boolean;
-  /** Queue a question for the UI (spec §7). */
-  enqueueQuestion: (id: string, text: string, options: string[]) => void;
+  /** Queue a question for the UI (spec §7). Pool questions pass effects/says. */
+  enqueueQuestion: (
+    id: string,
+    text: string,
+    options: string[],
+    effects?: EffectToken[],
+    says?: string[],
+  ) => void;
   /** The live level's consequence surface, or null when none is running. */
   gameplay: () => GameplayHooks | null;
 }
@@ -34,6 +44,9 @@ export interface HostContext {
 export function buildHostFunctions(
   ctx: HostContext,
 ): Record<string, (...args: Value[]) => Value> {
+  // Which pool questions we've already shown this session (avoid repeats).
+  const askedThisSession = new Set<string>();
+
   return {
     // ── talking ────────────────────────────────────────────
     say: (text) => {
@@ -92,6 +105,29 @@ export function buildHostFunctions(
     // `ask_question`, not `ask`, since `ask` is a reserved Baby keyword.)
     ask_question: (id, text, ...opts) => {
       ctx.enqueueQuestion(String(id), String(text), opts.map((o) => String(o)));
+      return null;
+    },
+
+    // ask_random() — pull one of the 150+ pool questions (post-awakening).
+    // Its per-choice effects/lines ride along; the engine applies them.
+    ask_random: () => {
+      const q = pickQuestion(ctx.currentLevel(), Math.random, askedThisSession);
+      askedThisSession.add(q.id);
+      ctx.enqueueQuestion(
+        q.id,
+        q.text,
+        q.choices.map((c) => c.label),
+        q.choices.map((c) => c.effect),
+        q.choices.map((c) => c.say ?? ''),
+      );
+      return null;
+    },
+
+    // say_random() — the game just talks. Sometimes the line does something.
+    say_random: () => {
+      const line = pickLine(ctx.currentLevel(), Math.random);
+      ctx.say(line.text);
+      if (line.effect) applyEffect(line.effect, ctx.gameplay());
       return null;
     },
 
