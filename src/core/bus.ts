@@ -24,6 +24,7 @@ export type GameEventName =
   | 'teleport'
   | 'victory'
   | 'settings:change'
+  | 'trap:sting'
   | 'speak';
 
 export interface GameEventPayload {
