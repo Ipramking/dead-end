@@ -50,6 +50,10 @@ export interface SaveData {
   /** Current + max health (spec §8). */
   health: number;
   maxHealth: number;
+  /** true → the next level entry refills health to max (set on forward
+   *  progress or a checkpoint bounce). false → a plain reload/re-entry
+   *  keeps the hearts you had, so refreshing can't heal you (spec §8). */
+  refillOnEnter: boolean;
   deaths: number;
   attempts: number;
   /** Free-form key/value memory the Baby brain reads & writes (spec §5, §37). */

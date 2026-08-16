@@ -148,7 +148,8 @@ export class GameManager {
   completeLevel(): void {
     this.events.fire('on_level_complete');
     const next = this.save.get().currentLevel + 1;
-    this.save.update({ currentLevel: next });
+    // Forward progress into a new level refills health (spec §8).
+    this.save.update({ currentLevel: next, refillOnEnter: true });
   }
 
   /** The final twist (spec §45): record the win in the surviving meta key,

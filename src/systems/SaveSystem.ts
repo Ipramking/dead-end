@@ -35,6 +35,7 @@ export function freshSave(): SaveData {
     currentLevel: 1,
     health: maxHealthForLevel(1),
     maxHealth: maxHealthForLevel(1),
+    refillOnEnter: true,
     deaths: 0,
     attempts: 0,
     memory: {},

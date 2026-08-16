@@ -26,10 +26,15 @@ export class HealthSystem {
     return this.current <= 1;
   }
 
-  /** Begin a level: set max from the scaling table and refill (spec §8). */
+  /** Begin a level: set max from the scaling table. Refill to full ONLY on
+   *  real progress (forward level or checkpoint bounce set refillOnEnter);
+   *  a plain reload/re-entry keeps remaining hearts, so refreshing the page
+   *  can't heal you (spec §8). */
   enterLevel(level: number): void {
     const max = maxHealthForLevel(level);
-    this.save.update({ maxHealth: max, health: max });
+    const refill = this.save.get().refillOnEnter;
+    const health = refill ? max : Math.min(this.current, max);
+    this.save.update({ maxHealth: max, health, refillOnEnter: false });
     this.emit();
   }
 
