@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { bus } from '../core/bus';
 import { getGame } from '../core/GameManager';
-import { COLOR } from '../core/theme';
+import { COLOR, FONT, hex, getPaletteColor } from '../core/theme';
 import { VIEW } from '../core/constants';
 import { planFor } from '../game/levelPlan';
 
@@ -20,6 +20,7 @@ class BackgroundFx {
 
   private difficulty = 1;
   private special = '';
+  private level = 1;
 
   constructor() {
     bus.on('level:start', (data: any) => {
@@ -27,15 +28,15 @@ class BackgroundFx {
     });
 
     bus.on('gravity:flip', () => {
-      this.flash(COLOR.interactive);
+      this.flash(getPaletteColor(COLOR.interactive));
     });
 
     bus.on('death', () => {
-      this.flash(COLOR.danger);
+      this.flash(getPaletteColor(COLOR.danger));
     });
 
     bus.on('portal', () => {
-      this.flash(COLOR.success);
+      this.flash(getPaletteColor(COLOR.success));
     });
 
     bus.on('speak', () => {
@@ -49,10 +50,30 @@ class BackgroundFx {
     bus.on('question:answer', () => {
       this.setQuestionAmbience(false);
     });
+
+    bus.on('level:complete', (payload: any) => {
+      this.showLevelCompleteCard(payload?.level ?? this.level);
+    });
+
+    bus.on('settings:change', () => {
+      this.reinit();
+    });
+  }
+
+  private reinit() {
+    if (this.scene) {
+      this.initBackground({
+        level: this.level,
+        difficulty: this.difficulty,
+        special: this.special
+      });
+    }
   }
 
   private flash(color: number) {
     if (!this.scene) return;
+    const settings = getGame().save.get().settings;
+    if (settings.reducedMotion) return; // skip flashing in reduced motion mode
     const f = this.scene.cameras.main;
     f.flash(220, (color >> 16) & 255, (color >> 8) & 255, color & 255, true);
   }
@@ -67,6 +88,7 @@ class BackgroundFx {
     // Capture escalating difficulty and special flags
     const levelNum = data?.level ?? game.save.get().currentLevel;
     const plan = planFor(levelNum);
+    this.level = levelNum;
     this.difficulty = data?.difficulty ?? plan.difficulty ?? 1;
     this.special = data?.special ?? plan.special ?? '';
 
@@ -97,8 +119,8 @@ class BackgroundFx {
     }
 
     // 1. Sky Backdrop
-    let skyTopColor: number = COLOR.bg;
-    let skyBottomColor: number = COLOR.bgDeep;
+    let skyTopColor = getPaletteColor(COLOR.bg);
+    let skyBottomColor = getPaletteColor(COLOR.bgDeep);
 
     if (isPeaceful) {
       skyTopColor = 0xb2ebf2; // Soft cyan sky
@@ -110,6 +132,10 @@ class BackgroundFx {
       skyTopColor = 0x0b070f; // Tense dark violet
       skyBottomColor = 0x140d1c;
     }
+
+    // Adapt colors for colorblindness profiles
+    skyTopColor = getPaletteColor(skyTopColor);
+    skyBottomColor = getPaletteColor(skyBottomColor);
 
     const sky = scene.add.graphics();
     sky.setDepth(-12);
@@ -126,7 +152,7 @@ class BackgroundFx {
     const gridAlpha = isPeaceful ? 0.07 : 0.12 + (this.difficulty / 10) * 0.28;
     this.gridSprite.setAlpha(gridAlpha);
     if (isPeaceful) {
-      this.gridSprite.setTint(0x00bcd4); // Soft teal tint
+      this.gridSprite.setTint(getPaletteColor(0x00bcd4)); // Soft teal tint
     } else {
       this.gridSprite.clearTint();
     }
@@ -192,7 +218,7 @@ class BackgroundFx {
       this.hostileOverlay = scene.add.graphics();
       this.hostileOverlay.setDepth(-5);
       this.hostileOverlay.setScrollFactor(0);
-      this.hostileOverlay.fillStyle(COLOR.danger, 1);
+      this.hostileOverlay.fillStyle(getPaletteColor(COLOR.danger), 1);
       this.hostileOverlay.fillRect(0, 0, width, height);
       this.hostileOverlay.setBlendMode(Phaser.BlendModes.ADD);
       this.hostileOverlay.setAlpha(0.04);
@@ -208,7 +234,7 @@ class BackgroundFx {
     let sparkFreq = 280;
     let sparkSpeedY = { min: -18, max: -6 };
     let sparkScale = { min: 0.12, max: 0.38 };
-    let sparkTints = [COLOR.interactive, COLOR.danger, 0xffa800];
+    let sparkTints = [COLOR.interactive, COLOR.danger, 0xffa800].map(getPaletteColor);
 
     if (isPeaceful) {
       sparkQuantity = 1;
@@ -221,13 +247,13 @@ class BackgroundFx {
       sparkFreq = 110;
       sparkSpeedY = { min: -32, max: -12 }; // Fast rising embers
       sparkScale = { min: 0.15, max: 0.45 };
-      sparkTints = [COLOR.danger, 0xffa800]; // Industrial meltdown sparks
+      sparkTints = [COLOR.danger, 0xffa800].map(getPaletteColor); // Industrial meltdown sparks
     } else if (this.difficulty <= 3) {
       sparkQuantity = 1;
       sparkFreq = 480; // Sparse sparks
       sparkSpeedY = { min: -10, max: -4 };
       sparkScale = { min: 0.1, max: 0.28 };
-      sparkTints = [COLOR.interactive]; // Peaceful cold cyan
+      sparkTints = [COLOR.interactive].map(getPaletteColor); // Peaceful cold cyan
     }
 
     const sparkParticles = scene.add.particles(0, 0, 'spark-mote', {
@@ -254,7 +280,7 @@ class BackgroundFx {
     if (isPeaceful) {
       this.glowSprite.setTint(0xfff9c4); // Warm golden light
     } else {
-      this.glowSprite.clearTint();
+      this.glowSprite.setTint(getPaletteColor(COLOR.interactive));
     }
 
     // 8. Additive Neon glow overlay graphics
@@ -280,6 +306,9 @@ class BackgroundFx {
       this.showMilestoneCard(scene, 'A GENTLE PLACE', 'LEVEL 250. REST BEFORE THE END.');
     }
 
+    // Onboarding controls hint check (Round 6)
+    this.tryShowOnboarding();
+
     // Wire updater into the scene update loop
     scene.events.on('update', this.updateBackground, this);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -287,8 +316,216 @@ class BackgroundFx {
     });
   }
 
+  private tryShowOnboarding() {
+    if (!this.scene) return;
+    const game = getGame();
+    const hintShown = game.memory.get('hint_shown');
+    if (!hintShown && this.level === 1) {
+      this.showOnboardingHint();
+    }
+  }
+
+  private showOnboardingHint() {
+    const scene = this.scene;
+    if (!scene) return;
+
+    const { width, height } = VIEW;
+    const scale = getGame().save.get().settings.textScale ?? 1;
+
+    const overlayGroup = scene.add.group();
+
+    // Semi-transparent black veil
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x030305, 0.92)
+      .setScrollFactor(0)
+      .setDepth(1010);
+    overlayGroup.add(bg);
+
+    // Title text
+    const title = scene.add.text(width / 2, height / 2 - 100 * scale, 'CALIBRATING INTERFACE...', {
+      fontFamily: FONT.display,
+      fontSize: `${Math.round(24 * scale)}px`,
+      color: hex(getPaletteColor(COLOR.interactive)),
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1011)
+      .setLetterSpacing(4);
+    overlayGroup.add(title);
+
+    // Blinking effect on calibration title
+    scene.tweens.add({
+      targets: title,
+      alpha: 0.45,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
+
+    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.location.search.includes('touch=1');
+    
+    let mappingStr = '';
+    if (isTouch) {
+      mappingStr = 'ARROW BUTTONS  -  MOVE LEFT / RIGHT\nUP ARROW  -  JUMP\nCOG ICON  -  PAUSE MENU';
+    } else {
+      mappingStr = 'A / D  or  ← / →   -   MOVE\nW  or  ↑  or  SPACE  -   JUMP\nESCAPE / P   -   PAUSE GAME\nS  -  FLIP GRAVITY';
+    }
+
+    const mapping = scene.add.text(width / 2, height / 2 - 10 * scale, mappingStr, {
+      fontFamily: FONT.mono,
+      fontSize: `${Math.round(14 * scale)}px`,
+      color: hex(COLOR.text),
+      align: 'center',
+      lineSpacing: 12
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1011);
+    overlayGroup.add(mapping);
+
+    const prompt = scene.add.text(width / 2, height / 2 + 110 * scale, 'CLICK SCREEN OR PRESS ANY KEY TO INITIALIZE', {
+      fontFamily: FONT.body,
+      fontSize: `${Math.round(12 * scale)}px`,
+      color: hex(COLOR.text2),
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1011)
+      .setLetterSpacing(2);
+    overlayGroup.add(prompt);
+
+    // Dismiss trigger
+    const dismiss = () => {
+      // Unregister click/key listeners
+      scene.input.keyboard?.off('keydown', dismiss);
+      scene.input.off('pointerdown', dismiss);
+
+      // Save hint state
+      getGame().memory.set('hint_shown', 1);
+
+      // Fade out and clean up
+      scene.tweens.add({
+        targets: overlayGroup.getChildren(),
+        alpha: 0,
+        duration: 350,
+        onComplete: () => {
+          overlayGroup.destroy(true);
+        }
+      });
+    };
+
+    scene.input.keyboard?.once('keydown', dismiss);
+    scene.input.once('pointerdown', dismiss);
+  }
+
+  private showLevelCompleteCard(levelNum: number) {
+    const scene = this.scene;
+    if (!scene) return;
+
+    // 1. Hide default complete text if spawned by GameScene
+    scene.children.list.forEach((child: any) => {
+      if (child instanceof Phaser.GameObjects.Text) {
+        if (child.text.includes('COMPLETE') || child.text.includes('HEALTH RESTORED')) {
+          child.setVisible(false);
+        }
+      }
+    });
+
+    const { width, height } = VIEW;
+    const scale = getGame().save.get().settings.textScale ?? 1;
+
+    // Dark transparent backing veil
+    const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 0.72)
+      .setScrollFactor(0)
+      .setDepth(1005)
+      .setAlpha(0);
+
+    // Main completion title card
+    const title = scene.add.text(width / 2, height / 2 - 25, `LEVEL ${String(levelNum).padStart(3, '0')} COMPLETE`, {
+      fontFamily: FONT.display,
+      fontSize: `${Math.round(36 * scale)}px`,
+      color: hex(getPaletteColor(COLOR.success)),
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1006)
+      .setLetterSpacing(4)
+      .setAlpha(0)
+      .setScale(0.85);
+
+    // Subtitle
+    const sub = scene.add.text(width / 2, height / 2 + 30 * scale, 'SYSTEM COHERENT — HEALTH RESTORED', {
+      fontFamily: FONT.body,
+      fontSize: `${Math.round(15 * scale)}px`,
+      color: hex(COLOR.text2),
+    })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(1006)
+      .setLetterSpacing(3)
+      .setAlpha(0);
+
+    // Portal success spark burst!
+    const portal = (scene as any).level?.portal;
+    if (portal) {
+      this.playPortalExplosion(scene, portal.x, portal.y);
+    }
+
+    // Animation sequences
+    scene.tweens.add({
+      targets: bg,
+      alpha: 1,
+      duration: 250
+    });
+
+    scene.tweens.add({
+      targets: title,
+      alpha: 1,
+      scale: 1,
+      duration: 350,
+      ease: 'Back.out'
+    });
+
+    scene.tweens.add({
+      targets: sub,
+      alpha: 1,
+      delay: 240,
+      duration: 350
+    });
+
+    // Hold, fade and destroy
+    scene.time.delayedCall(1200, () => {
+      scene.tweens.add({
+        targets: [title, sub, bg],
+        alpha: 0,
+        duration: 400,
+        onComplete: () => {
+          title.destroy();
+          sub.destroy();
+          bg.destroy();
+        }
+      });
+    });
+  }
+
+  private playPortalExplosion(scene: Phaser.Scene, x: number, y: number) {
+    const sparks = scene.add.particles(x, y, 'spark-mote', {
+      speed: { min: 120, max: 280 },
+      scale: { start: 0.38, end: 0.05 },
+      lifespan: { min: 400, max: 900 },
+      gravityY: 150,
+      tint: getPaletteColor(COLOR.success),
+      quantity: 35,
+      emitting: false,
+      blendMode: Phaser.BlendModes.ADD
+    });
+    sparks.setDepth(5);
+    sparks.explode(35);
+  }
+
   private showMilestoneCard(scene: Phaser.Scene, titleStr: string, subtitleStr: string) {
     const { width, height } = VIEW;
+    const scale = getGame().save.get().settings.textScale ?? 1;
     
     // Black cinematic background
     const bg = scene.add.rectangle(width / 2, height / 2, width, height, 0x050508, 0.9)
@@ -296,13 +533,13 @@ class BackgroundFx {
       .setDepth(1000);
 
     const isPeaceful = this.special === 'peaceful';
-    const titleColor = isPeaceful ? '#00e676' : '#ff3b3b';
+    const titleColor = isPeaceful ? COLOR.success : COLOR.danger;
 
     // Title text
     const title = scene.add.text(width / 2, height / 2 - 25, titleStr, {
-      fontFamily: '"Space Grotesk", "Segoe UI", system-ui, sans-serif',
-      fontSize: '44px',
-      color: titleColor,
+      fontFamily: FONT.display,
+      fontSize: `${Math.round(44 * scale)}px`,
+      color: hex(getPaletteColor(titleColor)),
       stroke: '#000000',
       strokeThickness: 4,
     })
@@ -313,10 +550,10 @@ class BackgroundFx {
       .setScale(0.85);
 
     // Subtitle text
-    const sub = scene.add.text(width / 2, height / 2 + 30, subtitleStr, {
-      fontFamily: '"Inter", "Segoe UI", system-ui, sans-serif',
-      fontSize: '13px',
-      color: '#a6a9a6',
+    const sub = scene.add.text(width / 2, height / 2 + 30 * scale, subtitleStr, {
+      fontFamily: FONT.body,
+      fontSize: `${Math.round(13 * scale)}px`,
+      color: hex(COLOR.text2),
     })
       .setOrigin(0.5)
       .setScrollFactor(0)
@@ -325,7 +562,8 @@ class BackgroundFx {
       .setAlpha(0);
 
     // Screen kick/shake on milestone entry
-    if (!isPeaceful) {
+    const settings = getGame().save.get().settings;
+    if (!isPeaceful && settings.screenShake && !settings.reducedMotion) {
       scene.cameras.main.shake(1200, 0.003);
     }
 
@@ -380,7 +618,9 @@ class BackgroundFx {
 
     // Scroll scanlines if active (Round 5 overlay ambience)
     if (this.scanlines && this.scanlines.active) {
-      this.scanlines.tilePositionY += 0.45;
+      const settings = getGame().save.get().settings;
+      const scrollSpeed = settings.reducedMotion ? 0.08 : 0.45;
+      this.scanlines.tilePositionY += scrollSpeed;
     }
 
     // Position player glow
@@ -413,7 +653,7 @@ class BackgroundFx {
         for (const p of level.gravityPads ?? []) {
           const cx = p.x * TILE + TILE / 2;
           const cy = p.y * TILE + TILE / 2;
-          this.neonGfx.lineStyle(1.5 * glowScale, COLOR.interactive, 0.45 + pulse * 0.35);
+          this.neonGfx.lineStyle(1.5 * glowScale, getPaletteColor(COLOR.interactive), 0.45 + pulse * 0.35);
           this.neonGfx.strokeCircle(cx, cy, 14 + pulse * 4);
         }
 
@@ -422,7 +662,7 @@ class BackgroundFx {
           const px = s.x * TILE;
           const py = s.y * TILE;
           const on = level.channels[s.channel] === true;
-          this.neonGfx.fillStyle(on ? COLOR.success : COLOR.interactive, 0.4 + pulse * 0.3);
+          this.neonGfx.fillStyle(on ? getPaletteColor(COLOR.success) : getPaletteColor(COLOR.interactive), 0.4 + pulse * 0.3);
           this.neonGfx.fillCircle(px + TILE / 2, py + TILE - 12, 4 + pulse * 1.5);
         }
 
@@ -432,7 +672,7 @@ class BackgroundFx {
           const h = (t.h ?? 1) * TILE;
           const cx = t.x * TILE + w / 2;
           const cy = t.y * TILE + h / 2;
-          this.neonGfx.lineStyle(2 * glowScale, 0x35e0e0, 0.3 + pulse * 0.25);
+          this.neonGfx.lineStyle(2 * glowScale, getPaletteColor(COLOR.interactive), 0.3 + pulse * 0.25);
           this.neonGfx.strokeCircle(cx, cy, Math.min(w, h) * 0.6 + pulse * 2);
         }
 
@@ -442,7 +682,7 @@ class BackgroundFx {
 
           const isLethal = h.isLethalNow();
           // In peaceful level, render spikes/blades in calming yellow/gold
-          const baseColor = isPeaceful ? 0xffe082 : (h.spec.harmless ? COLOR.accent : COLOR.danger);
+          const baseColor = isPeaceful ? 0xffe082 : (h.spec.harmless ? getPaletteColor(COLOR.accent) : getPaletteColor(COLOR.danger));
           const opacity = isLethal ? (0.4 + pulse * 0.3) * glowScale : 0.15;
 
           if (h.kind === 'spike') {
@@ -480,7 +720,7 @@ class BackgroundFx {
         if (portal) {
           const cx = portal.x;
           const cy = portal.y;
-          const portalColor = isPeaceful ? 0x00bcd4 : COLOR.success;
+          const portalColor = isPeaceful ? 0x00bcd4 : getPaletteColor(COLOR.success);
           this.neonGfx.lineStyle(1.5 * glowScale, portalColor, 0.45 + pulse * 0.35);
           this.neonGfx.beginPath();
           for (let i = 0; i < 40; i++) {
@@ -502,7 +742,9 @@ class BackgroundFx {
     if (!scene) return;
 
     const game = getGame();
-    const reduced = game.save.get().settings.reducedMotion;
+    const settings = game.save.get().settings;
+    const reduced = settings.reducedMotion;
+    const shakeEnabled = settings.screenShake;
 
     if (reduced) {
       // Gentle, slow dark fade-in for reduced motion
@@ -519,7 +761,9 @@ class BackgroundFx {
       });
     } else {
       // Snappy digital glitch twitch & slice
-      scene.cameras.main.shake(120, 0.003);
+      if (shakeEnabled) {
+        scene.cameras.main.shake(120, 0.003);
+      }
 
       const overlay = scene.add.graphics();
       overlay.setDepth(940);
@@ -532,13 +776,13 @@ class BackgroundFx {
       // Neon glitch slices
       const sliceY1 = Phaser.Math.Between(40, VIEW.height - 40);
       const sliceH1 = Phaser.Math.Between(4, 14);
-      overlay.fillStyle(COLOR.interactive, 0.35);
+      overlay.fillStyle(getPaletteColor(COLOR.interactive), 0.35);
       overlay.fillRect(0, sliceY1, VIEW.width, sliceH1);
 
       if (Phaser.Math.Between(0, 10) > 5) {
         const sliceY2 = Phaser.Math.Between(40, VIEW.height - 40);
         const sliceH2 = Phaser.Math.Between(3, 10);
-        overlay.fillStyle(COLOR.danger, 0.25);
+        overlay.fillStyle(getPaletteColor(COLOR.danger), 0.25);
         overlay.fillRect(0, sliceY2, VIEW.width, sliceH2);
       }
 
@@ -554,6 +798,8 @@ class BackgroundFx {
   private setQuestionAmbience(active: boolean) {
     const scene = this.scene;
     if (!scene) return;
+
+    const settings = getGame().save.get().settings;
 
     if (active) {
       this.createScanlinesTexture(scene);
@@ -575,9 +821,10 @@ class BackgroundFx {
         .setScrollFactor(0)
         .setAlpha(0);
       
+      const scanlineAlpha = settings.reducedMotion ? 0.45 : 0.95;
       scene.tweens.add({
         targets: this.scanlines,
-        alpha: 0.95,
+        alpha: scanlineAlpha,
         duration: 350
       });
     } else {

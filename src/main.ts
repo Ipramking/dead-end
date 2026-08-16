@@ -15,6 +15,7 @@ import { MenuScene } from './scenes/MenuScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { GameScene } from './scenes/GameScene';
 import { VictoryScene } from './scenes/VictoryScene';
+import { SettingsScene } from './scenes/SettingsScene';
 // Add-on systems that self-initialise via the event bus / scene seams.
 import './systems/AudioSystem';
 import './ui/TouchControls';
@@ -53,5 +54,5 @@ new Phaser.Game({
     roundPixels: false,
   },
   // We run our OWN physics — Phaser's physics engines stay off.
-  scene: [BootScene, IntroScene, MenuScene, LoadingScene, GameScene, VictoryScene],
+  scene: [BootScene, IntroScene, MenuScene, LoadingScene, GameScene, VictoryScene, SettingsScene],
 });

@@ -124,108 +124,122 @@ class DeathFx {
     return biomeFor(levelData.world);
   }
 
+  private getParticleModifier() {
+    const settings = getGame().save.get().settings;
+    return settings.reducedMotion
+      ? { qtyScale: 0.15, speedScale: 0.25, lifespanScale: 0.5 }
+      : { qtyScale: 1.0, speedScale: 1.0, lifespanScale: 1.0 };
+  }
+
   private playDeathExplosion(scene: Phaser.Scene, cause: string, x: number, y: number) {
     const biome = this.getBiomeColors();
+    const mod = this.getParticleModifier();
 
     if (cause === 'spike') {
-      // Sharp explosion of red spike-colored pixels shooting upwards
       const tint = biome.spike;
+      const qty = Math.max(1, Math.round(35 * mod.qtyScale));
       scene.add.particles(x, y, 'pixel-spark', {
-        speed: { min: 140, max: 320 },
+        speed: { min: 140 * mod.speedScale, max: 320 * mod.speedScale },
         angle: { min: 220, max: 320 },
         scale: { start: 1.5, end: 0.1 },
-        lifespan: { min: 500, max: 900 },
-        gravityY: 500,
+        lifespan: { min: 500 * mod.lifespanScale, max: 900 * mod.lifespanScale },
+        gravityY: mod.speedScale > 0.5 ? 500 : 100,
         tint: tint,
-        quantity: 35,
+        quantity: qty,
         emitting: false,
-      }).explode(35);
+      }).explode(qty);
     } else if (cause === 'void') {
-      // Dark dissolving motes drifting down slowly into the abyss
       const tint = biome.platformShadow;
+      const qty = Math.max(1, Math.round(25 * mod.qtyScale));
       scene.add.particles(x, y, 'pixel-spark', {
-        speedY: { min: 40, max: 140 },
-        speedX: { min: -30, max: 30 },
+        speedY: { min: 40 * mod.speedScale, max: 140 * mod.speedScale },
+        speedX: { min: -30 * mod.speedScale, max: 30 * mod.speedScale },
         scale: { start: 1.2, end: 0.1 },
-        lifespan: { min: 1000, max: 1600 },
+        lifespan: { min: 1000 * mod.lifespanScale, max: 1600 * mod.lifespanScale },
         tint: tint,
-        quantity: 25,
+        quantity: qty,
         emitting: false,
-      }).explode(25);
+      }).explode(qty);
     } else if (cause === 'crush') {
-      // Horizontal debris burst
       const tint = biome.platformShadow;
+      const qty = Math.max(1, Math.round(40 * mod.qtyScale));
       scene.add.particles(x, y, 'pixel-spark', {
-        speedX: { min: -280, max: 280 },
-        speedY: { min: -60, max: 60 },
+        speedX: { min: -280 * mod.speedScale, max: 280 * mod.speedScale },
+        speedY: { min: -60 * mod.speedScale, max: 60 * mod.speedScale },
         scale: { start: 1.8, end: 0.2 },
-        lifespan: { min: 400, max: 800 },
+        lifespan: { min: 400 * mod.lifespanScale, max: 800 * mod.lifespanScale },
         tint: tint,
-        quantity: 40,
+        quantity: qty,
         emitting: false,
-      }).explode(40);
+      }).explode(qty);
     } else {
-      // General warning color explosion
+      const qty = Math.max(1, Math.round(20 * mod.qtyScale));
       scene.add.particles(x, y, 'pixel-spark', {
-        speed: { min: 80, max: 200 },
+        speed: { min: 80 * mod.speedScale, max: 200 * mod.speedScale },
         scale: { start: 1.3, end: 0 },
-        lifespan: 600,
-        quantity: 20,
+        lifespan: 600 * mod.lifespanScale,
+        quantity: qty,
         emitting: false,
-      }).explode(20);
+      }).explode(qty);
     }
   }
 
   private playJumpDust(scene: Phaser.Scene, x: number, y: number) {
     const biome = this.getBiomeColors();
+    const mod = this.getParticleModifier();
+    const qty = Math.max(1, Math.round(6 * mod.qtyScale));
     scene.add.particles(x, y, 'pixel-spark', {
-      speedY: { min: -10, max: -35 },
-      speedX: { min: -40, max: 40 },
+      speedY: { min: -10 * mod.speedScale, max: -35 * mod.speedScale },
+      speedX: { min: -40 * mod.speedScale, max: 40 * mod.speedScale },
       scale: { start: 0.9, end: 0.1 },
-      lifespan: { min: 250, max: 400 },
+      lifespan: { min: 250 * mod.lifespanScale, max: 400 * mod.lifespanScale },
       tint: biome.platformTop,
-      quantity: 6,
+      quantity: qty,
       emitting: false,
-    }).explode(6);
+    }).explode(qty);
   }
 
   private playLandDust(scene: Phaser.Scene, x: number, y: number) {
     const biome = this.getBiomeColors();
+    const mod = this.getParticleModifier();
+    const qty = Math.max(1, Math.round(10 * mod.qtyScale));
     scene.add.particles(x, y, 'pixel-spark', {
-      speedX: { min: -120, max: 120 },
-      speedY: { min: -10, max: -25 },
+      speedX: { min: -120 * mod.speedScale, max: 120 * mod.speedScale },
+      speedY: { min: -10 * mod.speedScale, max: -25 * mod.speedScale },
       scale: { start: 1.0, end: 0.1 },
-      lifespan: { min: 300, max: 500 },
+      lifespan: { min: 300 * mod.lifespanScale, max: 500 * mod.lifespanScale },
       tint: biome.platformTop,
-      quantity: 10,
+      quantity: qty,
       emitting: false,
-    }).explode(10);
+    }).explode(qty);
   }
 
   private playPortalJuice(scene: Phaser.Scene, x: number, y: number) {
     const biome = this.getBiomeColors();
-    // Swirling vortex drawing particles inside
+    const mod = this.getParticleModifier();
+    const qty = Math.max(1, Math.round(16 * mod.qtyScale));
     scene.add.particles(x, y, 'pixel-spark', {
-      speed: { min: -80, max: -160 },
+      speed: { min: -80 * mod.speedScale, max: -160 * mod.speedScale },
       scale: { start: 0.2, end: 1.2 },
-      lifespan: 700,
+      lifespan: 700 * mod.lifespanScale,
       tint: biome.portal,
-      quantity: 16,
+      quantity: qty,
       emitting: false,
-    }).explode(16);
+    }).explode(qty);
   }
 
   private playGravityFlipJuice(scene: Phaser.Scene, x: number, y: number) {
     const biome = this.getBiomeColors();
-    // Outward ring blast
+    const mod = this.getParticleModifier();
+    const qty = Math.max(1, Math.round(18 * mod.qtyScale));
     scene.add.particles(x, y, 'pixel-spark', {
-      speed: { min: 150, max: 250 },
+      speed: { min: 150 * mod.speedScale, max: 250 * mod.speedScale },
       scale: { start: 1.2, end: 0.1 },
-      lifespan: 300,
+      lifespan: 300 * mod.lifespanScale,
       tint: biome.portal,
-      quantity: 18,
+      quantity: qty,
       emitting: false,
-    }).explode(18);
+    }).explode(qty);
   }
 }
 

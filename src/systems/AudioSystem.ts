@@ -16,6 +16,7 @@ class AudioSystem {
   private beatCount = 0;
   private currentWorld = 1;
   private currentLevel = 1;
+  private currentDifficulty = 1;
 
   constructor() {
     this.setupListeners();
@@ -59,9 +60,15 @@ class AudioSystem {
       this.updateVolumes();
       const level = (payload.level as number) || 1;
       const world = (payload.world as number) || 1;
+      const difficulty = (payload.difficulty as number) || 1;
       this.currentLevel = level;
       this.currentWorld = world;
+      this.currentDifficulty = difficulty;
       this.stopQuestionHum(); // Clean up hum if returning from menu/checkpoint
+    });
+
+    bus.on('settings:change', () => {
+      this.updateVolumes();
     });
 
     bus.on('jump', () => this.playJumpSFX());
@@ -121,6 +128,10 @@ class AudioSystem {
     if (this.currentLevel > 30) {
       baseBpm *= 1.25; // Accelerate the tension
     }
+
+    // Dynamic difficulty music speed scaling (Round 6)
+    baseBpm += (this.currentDifficulty - 1) * 3;
+
     return baseBpm;
   }
 
@@ -152,6 +163,17 @@ class AudioSystem {
   private scheduleNote(step: number, time: number) {
     if (!this.ctx) return;
     const isIntensityHigh = this.currentLevel > 30;
+
+    // Difficulty-based percussion / glitch overlays (Round 6 phase variation)
+    if (this.currentDifficulty >= 5) {
+      if (this.currentWorld !== 2 && step % 4 === 2) {
+        this.playNoiseSFX(time, 0.02, 3800, 0.012); // subtle digital click hats
+      }
+      if (this.currentDifficulty >= 8 && step % 8 === 6) {
+        const accentFreq = (this.currentWorld === 1 ? 220 : this.currentWorld === 3 ? 164.81 : 146.83) * 3.0;
+        this.playMusicNote(accentFreq, time, 0.05, 'sine', 0.014); // high digital sine accent
+      }
+    }
 
     // Chords and progressions per world
     if (this.currentWorld === 1) {
@@ -316,15 +338,15 @@ class AudioSystem {
 
     // A short, creepy digital murmur with slight variation
     const baseFreq = 70 + Math.random() * 40;
-    const duration = 0.09 + Math.random() * 0.07;
+    const duration = 0.08 + Math.random() * 0.05;
 
-    // Beating/vibrating tone
-    this.playSFXNoteAtTime(baseFreq, now, duration, 'sawtooth', 0.08);
-    this.playSFXNoteAtTime(baseFreq * 1.07, now, duration, 'sine', 0.11);
+    // Beating/vibrating tone - tuned softer and warmer for headphones
+    this.playSFXNoteAtTime(baseFreq, now, duration, 'sine', 0.09);
+    this.playSFXNoteAtTime(baseFreq * 1.07, now, duration, 'triangle', 0.06);
 
-    // Occasional glitch click
-    if (Math.random() > 0.45) {
-      this.playSFXNoteAtTime(baseFreq * 4.5 + Math.random() * 120, now, 0.02, 'square', 0.015);
+    // Occasional quick digital click tick
+    if (Math.random() > 0.5) {
+      this.playSFXNoteAtTime(baseFreq * 4.5 + Math.random() * 100, now, 0.015, 'sine', 0.01);
     }
   }
 
