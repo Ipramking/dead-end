@@ -54,6 +54,7 @@ export interface LevelPlan {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The "wall" milestone levels — big skill checks (design). */
 const WALLS = new Set([30, 50, 60, 100, 120, 150, 200, 220, 225, 240]);
@@ -62,15 +63,30 @@ export function planFor(n: number): LevelPlan {
   const level = clamp(Math.round(n), 1, 250);
   const t = level / 250; // 0..1 overall progress
 
-  // Size grows with progression so later levels span multiple screens.
-  let cols = Math.round(clamp(40 + level * 0.55, 40, 150));
+  // Blend by phase (design decision 2026-08-16): early/mid levels are SHORT,
+  // flat "deception rooms" that look trivially easy then betray you (the
+  // reference-video feel); later levels grow into long, dense, multi-screen
+  // gauntlets that COMBINE the tricks. `blend` runs 0 (pure room) → 1 (pure
+  // gauntlet) across roughly levels 40→160.
+  const blend = clamp((level - 40) / 120, 0, 1);
+
+  // Short-room targets: small, flat, one or two meaningful deceptions.
+  const rCols = clamp(28 + level * 0.14, 28, 48);
+  const rPath = clamp(16 + level * 0.18, 16, 46);
+  const rTrap = clamp(1 + level * 0.03, 1, 4);
+  const rNL = clamp(0.05 + level * 0.0015, 0.05, 0.28);
+
+  // Gauntlet targets: the sprawling multi-screen curves.
+  const gCols = clamp(40 + level * 0.55, 40, 150);
+  const gPath = clamp(28 + level * 1.9, 28, 520);
+  const gTrap = clamp(3 + level * 0.26, 3, 65);
+  const gNL = clamp((level - 8) / 160, 0.05, 0.9);
+
+  let cols = Math.round(lerp(rCols, gCols, blend));
   let rows = Math.round(clamp(20 + level * 0.09, 20, 42));
-
-  // Traversal length + trap density follow the design's curves.
-  let pathLength = Math.round(clamp(28 + level * 1.9, 28, 520));
-  let trapTarget = Math.round(clamp(3 + level * 0.26, 3, 65));
-
-  let nonlinearity = clamp((level - 8) / 160, 0.05, 0.9);
+  let pathLength = Math.round(lerp(rPath, gPath, blend));
+  let trapTarget = Math.round(lerp(rTrap, gTrap, blend));
+  let nonlinearity = lerp(rNL, gNL, blend);
   const gapMax = level < 10 ? 1 : level < 40 ? 2 : level < 120 ? 3 : 4;
 
   // Mechanics unlock roughly where the design introduces them.
