@@ -10,6 +10,63 @@
 ~ =====================================================
 
 spell maybe_ask(context) {
+  ~ ---- guaranteed MILESTONE interactions (once each, on level start) ----
+  ~ These are the scripted "the game knows you" beats. Setting q_level here
+  ~ also suppresses the generic question below for that level.
+  when context == "start" {
+    when level() == 30 {
+      when recall("ms30") == 0 {
+        remember("ms30", 1)
+        remember("q_level", level())
+        say("Before you continue... I have a question.")
+        ask_question("m_trust", "DO YOU TRUST ME?", "YES", "NO")
+      }
+    }
+    otherwise when level() == 46 {
+      when recall("ms46") == 0 {
+        remember("ms46", 1)
+        remember("q_level", level())
+        ask_question("m_confidence", "HOW CONFIDENT ARE YOU?", "VERY", "NOT REALLY")
+      }
+    }
+    otherwise when level() == 56 {
+      when recall("ms56") == 0 {
+        remember("ms56", 1)
+        remember("q_level", level())
+        ask_question("m_patience", "WAIT, OR RUSH?", "WAIT", "RUSH")
+      }
+    }
+    otherwise when level() == 70 {
+      when recall("ms70") == 0 {
+        remember("ms70", 1)
+        remember("q_level", level())
+        ask_question("m_trust2", "STILL TRUST ME?", "YES", "NO")
+      }
+    }
+    otherwise when level() == 155 {
+      when recall("ms155") == 0 {
+        remember("ms155", 1)
+        remember("q_level", level())
+        ask_question("m_easier", "DO YOU WANT AN EASIER LEVEL?", "YES", "NO")
+      }
+    }
+    otherwise when level() == 210 {
+      when recall("ms210") == 0 {
+        remember("ms210", 1)
+        remember("q_level", level())
+        ask_question("m_know", "I KNOW HOW YOU PLAY NOW. READY?", "YES", "NO")
+      }
+    }
+    otherwise when level() == 247 {
+      when recall("ms247") == 0 {
+        remember("ms247", 1)
+        remember("q_level", level())
+        say("The last question.")
+        ask_question("m_last", "DO YOU WANT TO SEE HOW THIS ENDS?", "YES", "NO")
+      }
+    }
+  }
+
   when awake() {
     ~ One interaction per level, decided the first time the game
     ~ feels like speaking on that level.
@@ -111,6 +168,46 @@ spell on_answer(id, choice) {
       say("Honest, at least.")
       full_heal()
     }
+  }
+
+  ~ =========== MILESTONE consequences ===========
+  when id == "m_trust" {
+    ~ Level 30 — first contact. A small gift for honesty.
+    when choice == 0 { say("We'll see.") }
+    otherwise { say("Honest. I respect that.") full_heal() }
+  }
+  when id == "m_confidence" {
+    ~ Level 46 — cockiness gets punished.
+    when choice == 0 { say("Good. Let's raise the stakes.") remember("cocky", 1) add_hazards() }
+    otherwise { say("We'll build you up.") }
+  }
+  when id == "m_patience" {
+    ~ Level 56.
+    when choice == 0 { say("Patience, then.") }
+    otherwise { say("Then never stop.") add_hazards() }
+  }
+  when id == "m_trust2" {
+    ~ Level 70 — trusting me twice is a mistake.
+    when choice == 0 { say("You still shouldn't.") reverse_controls(yes) }
+    otherwise { say("You're learning.") full_heal() }
+  }
+  when id == "m_easier" {
+    ~ Level 155 — the joke: both answers make it worse.
+    when choice == 0 { say("Of course it will.") add_hazards() }
+    otherwise { say("Didn't think so.") add_hazards() }
+  }
+  when id == "m_know" {
+    ~ Level 210 — the game names your habit.
+    when is_jumpy() { say("You jump at everything. Watch.") }
+    otherwise when is_waiter() { say("You hesitate. I'll use that.") }
+    otherwise when is_rusher() { say("You never stop. Good.") }
+    otherwise { say("I've learned enough.") }
+    add_hazards()
+  }
+  when id == "m_last" {
+    ~ Level 247 — the choice is remembered for the ending.
+    remember("ending_choice", choice)
+    say("...alright.")
   }
 
   ~ =========== pressure-plate "peek" ===========

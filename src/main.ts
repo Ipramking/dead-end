@@ -27,6 +27,16 @@ getGame();
 // Attach the global keyboard listener once, so held keys survive level swaps.
 initKeyboardState();
 
+// Dev jump: ?level=N starts (and resumes) from any level for testing.
+// Also skips the intro so it's fast. Not a real level-select (design §2).
+{
+  const n = parseInt(new URLSearchParams(location.search).get('level') ?? '', 10);
+  if (Number.isFinite(n) && n >= 1 && n <= 250) {
+    getGame().save.update({ currentLevel: n, firstRunDone: true });
+    console.log(`%c[dev] jumped to level ${n}`, 'color:#00d1ff');
+  }
+}
+
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
