@@ -176,6 +176,12 @@ function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: ()
     b.hazard({ kind: 'laser', x, y: y - 3, w: 1, h: 4, onTime: 1.0, offTime: 1.1, phase: rng() });
   } else if (m.blades && roll < 0.24) {
     b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 200 });
+  } else if (m.triggered && roll < 0.3) {
+    // A spike that sits inert on the path and springs from what you DO:
+    // dawdling (idle) or sprinting through (speed). Either is beatable by
+    // simply moving at a steady pace — it never blocks the guaranteed spine.
+    const trigger = rng() < 0.5 ? 'idle' : 'speed';
+    b.spike(x, y, { trigger });
   } else if (m.fakes && roll < 0.42) {
     b.spike(x, y, { harmless: true }); // looks deadly, isn't
   } else if (m.hidden && roll < 0.46) {

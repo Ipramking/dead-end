@@ -82,6 +82,41 @@ describe('deceptive hazards (design §5) — same look, different rules', () => 
     expect(p.vy).toBeGreaterThan(0); // firing downward
   });
 
+  it('a jump-triggered spike is inert + invisible until the player jumps near it', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'jump' });
+    const b = overlapping();
+    b.onGround = true;
+    h.update(dt, b); // grounded near it → still hidden + safe
+    expect(h.isVisible()).toBe(false);
+    expect(h.isLethalNow()).toBe(false);
+    // Now they jump: leave the ground rising.
+    b.onGround = false;
+    b.vel.y = -400;
+    h.update(dt, b);
+    expect(h.isVisible()).toBe(true);
+    expect(h.isLethalNow()).toBe(true); // it sprang and latched
+  });
+
+  it('a speed-triggered spike springs only when the player moves too fast', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'speed', triggerSpeed: 200 });
+    const b = overlapping();
+    b.vel.x = 120; // strolling
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(false);
+    b.vel.x = 300; // sprinting
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(true);
+  });
+
+  it('an idle-triggered spike springs after you stand still too long', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'idle', triggerIdle: 0.5 });
+    const b = overlapping();
+    b.onGround = true;
+    b.vel.x = 0;
+    for (let i = 0; i < 20; i++) h.update(0.05, b); // ~1s of standing still
+    expect(h.isLethalNow()).toBe(true);
+  });
+
   it('a conditional hazard is lethal only while its channel matches', () => {
     const channels: Record<string, boolean> = { trap: false };
     const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, channel: 'trap' });
