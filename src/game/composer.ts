@@ -232,6 +232,12 @@ function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: 
 /** Place one avoidable hazard on a walk tile (jump it, or learn it lies). */
 function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: () => number): void {
   const m = plan.mechanics;
+  // Late levels earn deliberate COMBINATIONS: two coordinated hazards whose
+  // danger comes from timing them together, not from raw spike count (design).
+  if (m.combos && rng() < 0.22) {
+    placeCombo(b, plan, x, y, rng);
+    return;
+  }
   const roll = rng();
   if (m.crushers && roll < 0.05) {
     // A block that slams down onto the path — pass under on the up-beat.
@@ -260,5 +266,38 @@ function decorate(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: ()
     b.spike(x, y, { landable: true });
   } else {
     b.spike(x, y); // a normal spike — hop it
+  }
+}
+
+/** A COMBINATION: two coordinated hazards forming a timing set-piece. Hazards
+ *  never alter the terrain spine (the reachability oracle ignores them), so
+ *  every combo is beatable by observation + timing — the difficulty is the
+ *  interplay, not the count (design: "combinations and timing, not hundreds of
+ *  spikes"). The secondary element sits a couple tiles ahead, clamped in-bounds. */
+function placeCombo(b: GridBuilder, plan: LevelPlan, x: number, y: number, rng: () => number): void {
+  const m = plan.mechanics;
+  const ahead = Math.min(plan.cols - 2, x + 2);
+  const pick = rng();
+
+  if (pick < 0.25 && m.blades && m.hidden) {
+    // Duck the spinning blade — then ground spikes reveal just past it.
+    b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 210 });
+    b.spike(ahead, y, { hiddenUntilNear: true });
+  } else if (pick < 0.5 && m.projectiles && m.lasers) {
+    // Cross-fire: a turret raining down while a beam toggles just past it.
+    b.hazard({ kind: 'shooter', x, y: y - 4, w: 1, h: 1, dirX: 0, dirY: 1, interval: 1.3, speed: 160 });
+    b.hazard({ kind: 'laser', x: ahead, y: y - 3, w: 1, h: 4, onTime: 1.0, offTime: 1.1, phase: rng() });
+  } else if (pick < 0.72 && m.fakes) {
+    // The obvious spike lies; the very next one is real (and hides until near).
+    b.spike(x, y, { harmless: true });
+    b.spike(Math.min(plan.cols - 2, x + 1), y, { hiddenUntilNear: true });
+  } else if (m.crushers && m.lasers) {
+    // A slam paired with a beam — thread the gap between both timings.
+    b.hazard({ kind: 'crusher', x: x - 1, y: y - 4, w: 2, h: 2, axis: 'y', range: 3, speed: 175 });
+    b.hazard({ kind: 'laser', x: ahead, y: y - 3, w: 1, h: 4, onTime: 0.9, offTime: 1.2, phase: rng() });
+  } else {
+    // Always-available fallback pair: a blade over a turret's line of fire.
+    b.hazard({ kind: 'blade', x, y: y - 1, w: 1.4, h: 1.4, rotate: true, speed: 200 });
+    b.hazard({ kind: 'shooter', x: ahead, y: y - 4, w: 1, h: 1, dirX: 0, dirY: 1, interval: 1.5, speed: 150 });
   }
 }

@@ -53,6 +53,26 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect(any).toBe(true);
   });
 
+  it('late levels form trap COMBINATIONS (coordinated clusters), still beatable', () => {
+    let clustered = false;
+    for (let n = 85; n <= 200 && !clustered; n++) {
+      const d = buildLevel(n);
+      const hz = d.hazards ?? [];
+      // A combo = two hazards of different kinds within ~3 tiles of each other.
+      for (let i = 0; i < hz.length && !clustered; i++) {
+        for (let j = i + 1; j < hz.length; j++) {
+          if (hz[i].kind !== hz[j].kind &&
+              Math.abs(hz[i].x - hz[j].x) <= 3 && Math.abs(hz[i].y - hz[j].y) <= 4) {
+            clustered = true;
+            expect(portalReachable(d)).toBe(true); // combos never wall off the exit
+            break;
+          }
+        }
+      }
+    }
+    expect(clustered).toBe(true);
+  });
+
   it('skittish exits flee only to reachable, floored path tiles', () => {
     let found = false;
     for (let n = 70; n <= 160 && !found; n++) {
