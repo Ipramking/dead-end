@@ -18,6 +18,7 @@ import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { InputManager } from '../input/InputManager';
 import { Player } from '../game/Player';
 import { Level } from '../game/Level';
+import type { HazardSpec } from '../game/hazards';
 import { LevelManager } from '../game/LevelManager';
 import { planFor } from '../game/levelPlan';
 import { Hud } from '../ui/Hud';
@@ -61,6 +62,15 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private fakeCpTouched = new Set<number>();
   private fakeDeathDone = false; // the one-shot "the game pretends to kill you" beat
 
+  // Ghost of your PREVIOUS attempt — replayed FAST + faint on retry, so only a
+  // player paying close attention catches where their last run went and died.
+  private recording: Array<{ x: number; y: number }> = [];
+  private ghostPath: Array<{ x: number; y: number }> | null = null;
+  private ghost?: Phaser.GameObjects.Arc;
+  private ghostIdx = 0;
+  private ghostStride = 5;
+  private habitCalled = false; // the game weaponizes your playstyle, once per level
+
   // Reversed-controls consequence state (temporary + telegraphed).
   private reverseIndicator?: Phaser.GameObjects.Text;
   private reverseTimer?: Phaser.Time.TimerEvent;
@@ -88,6 +98,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.cpActivated.clear();
     this.fakeCpTouched.clear();
     this.fakeDeathDone = false;
+    // A fresh level = no ghost yet; the recording starts clean.
+    this.recording = [];
+    this.ghostPath = null;
+    this.ghost?.destroy();
+    this.ghost = undefined;
+    this.habitCalled = false;
     this.reverseIndicator = undefined;
     this.reverseTimer = undefined;
 
@@ -146,6 +162,9 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.time.delayedCall(1300, () => this.tryAsk('start'));
     this.time.delayedCall(Phaser.Math.Between(4500, 8500), () => this.tryAsk('explore'));
 
+    // Deep in, the game weaponizes how YOU play — and says so.
+    this.time.delayedCall(1500, () => this.maybeHabitCallout(levelNum));
+
     // The game mutters to itself periodically once it's awake (Baby decides
     // whether to actually speak, and a line may quietly do something).
     this.time.addEvent({
@@ -195,6 +214,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.controls.update();
     this.level.update(time);
     this.player.syncView(delta);
+    this.tickGhost(); // fleeting replay of your last attempt (plays regardless of state)
 
     // Pause toggle.
     if (this.controls.consumePausePress() && !this.dying && !this.completing && !this.questioning) {
@@ -212,6 +232,9 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       // Learn how they play: moving vs standing still (spec §40).
       getGame().behaviour.sample(dt, Math.abs(this.player.body.vel.x) > 6);
     });
+
+    // Record this attempt's path so the next attempt can replay it as a ghost.
+    this.recording.push({ x: this.player.x, y: this.player.y });
 
     // Environmental triggers (checked before hazards so a pad can save you).
     this.checkGravityPads();
@@ -329,6 +352,9 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     bus.emit('death', { cause, x: this.player.x, y: this.player.y });
     this.tweens.add({ targets: this.player.view, alpha: 0, scaleX: 0.2, scaleY: 0.2, duration: 260 });
 
+    // The run that just failed becomes the ghost the next attempt must watch for.
+    if (this.recording.length > 5) this.ghostPath = this.recording.slice();
+
     // Spend a heart. `outOfHearts` when that was the last one.
     const outOfHearts = game.health.hurt(1);
 
@@ -340,10 +366,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.capturingDeathSay = false;
 
     const checkpoint = this.levels.checkpointFor(game.save.get().currentLevel);
+    const attemptsHere = Number(game.memory.get(`deaths@${game.save.get().currentLevel}`, 0));
     this.time.delayedCall(460, () => {
       this.deathOverlay.show({
         cause,
         deaths: game.save.get().deaths,
+        attempts: attemptsHere,
         sayLine: this.pendingSay ?? undefined,
         outOfHearts,
         checkpointLevel: checkpoint,
@@ -360,10 +388,71 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.cameras.main.flash(160, 9, 10, 15);
     this.dying = false;
     this.idleTime = 0;
+    this.recording = [];   // start recording the new attempt fresh
+    this.startGhost();     // …and release the ghost of the last one
     // Dying wipes the slate: controls (and any reversal) return to normal.
     this.reverseControls(false);
     // After respawning, the game may interrupt about how much you've died.
     this.time.delayedCall(700, () => this.tryAsk('death'));
+  }
+
+  /** Spawn the previous attempt's ghost — a faint dot that zips through the
+   *  whole run in under a second, then vanishes. Blink and you miss it; watch
+   *  and it shows you exactly where you went wrong (and where it died). */
+  private startGhost(): void {
+    this.ghost?.destroy();
+    this.ghost = undefined;
+    const path = this.ghostPath;
+    if (!path || path.length < 6) return;
+    if (getGame().save.get().settings.reducedMotion) return;
+    this.ghostIdx = 0;
+    // Always finish in ~55 frames (~0.9s) no matter how long the run was.
+    this.ghostStride = Math.max(4, Math.floor(path.length / 55));
+    this.ghost = this.add.circle(path[0].x, path[0].y, 6, 0xffffff, 0.22).setDepth(2);
+  }
+
+  /** Advance the ghost fast; fade + destroy it when it reaches the death spot. */
+  private tickGhost(): void {
+    const g = this.ghost;
+    const path = this.ghostPath;
+    if (!g || !path) return;
+    this.ghostIdx += this.ghostStride;
+    if (this.ghostIdx >= path.length) { g.destroy(); this.ghost = undefined; return; }
+    const p = path[this.ghostIdx];
+    g.setPosition(p.x, p.y);
+    g.setAlpha(0.22 * (1 - this.ghostIdx / path.length)); // fainter as it nears its death
+  }
+
+  /** The "it remembers you" promise as GAMEPLAY: deep in, the game reads your
+   *  established playstyle, drops a trap that punishes exactly that habit, and
+   *  tells you it's doing it. Sparse + deterministic; the trap is always fair
+   *  (stop the habit and it never fires). */
+  private maybeHabitCallout(levelNum: number): void {
+    if (this.habitCalled || levelNum < 90 || levelNum % 15 !== 0) return;
+    const tile = this.floorTileAhead();
+    if (!tile) return;
+    const b = getGame().behaviour;
+    let spec: HazardSpec | null = null;
+    let line = '';
+    if (b.isRusher) { spec = { kind: 'spike', x: tile.x, y: tile.y, trigger: 'speed' }; line = 'You always rush. Not here.'; }
+    else if (b.isWaiter) { spec = { kind: 'zone', x: tile.x, y: tile.y, w: 2, h: 1, trigger: 'idle', triggerIdle: 1.0 }; line = 'Still waiting. I noticed.'; }
+    else if (b.isJumpy) { spec = { kind: 'spike', x: tile.x, y: tile.y, trigger: 'jump' }; line = 'You jump at everything.'; }
+    if (!spec) return;
+    this.habitCalled = true;
+    this.level.addHazards([spec], this);
+    getGame().speak(line);
+    this.cameras.main.flash(120, 124, 108, 255);
+  }
+
+  /** A floored, walkable tile a little ahead of spawn to hang a habit-trap on. */
+  private floorTileAhead(): { x: number; y: number } | null {
+    const grid = this.level.data.grid;
+    const sx = Math.round(this.level.spawn.x / TILE);
+    const sy = Math.round(this.level.spawn.y / TILE);
+    for (let x = sx + 5; x < Math.min((grid[0]?.length ?? 0) - 1, sx + 20); x++) {
+      if (grid[sy]?.[x] === '.' && grid[sy + 1]?.[x] === '#') return { x, y: sy };
+    }
+    return null;
   }
 
   /** Out of hearts: fall back to the last checkpoint level and refill. */
@@ -478,6 +567,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     g.activeControls = null;
     this.hud?.destroy();
     this.toast?.destroy();
+    this.ghost?.destroy();
+    this.ghost = undefined;
     this.reverseIndicator?.destroy();
     this.reverseIndicator = undefined;
     this.reverseTimer?.remove();

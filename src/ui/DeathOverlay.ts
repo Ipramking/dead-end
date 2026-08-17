@@ -38,9 +38,23 @@ function messageFor(deaths: number, cause: DeathCause): string {
   return deaths <= 1 ? pick(FIRST) : pick(EARLY);
 }
 
+// The game keeps a running, escalating count of your deaths ON THIS LEVEL —
+// frustration turned into a badge, and a running joke (spec §20).
+const ATTEMPT_SNARK: Record<number, string> = {
+  5: 'Warming up.',
+  10: 'Stubborn.',
+  20: 'Impressive commitment.',
+  35: 'This one, then.',
+  50: 'I admire the persistence. A little.',
+  75: 'We live here now.',
+  100: 'On THIS level. Extraordinary.',
+};
+
 export interface DeathOptions {
   cause: DeathCause;
   deaths: number;
+  /** Deaths on THIS level (the attempt number that just failed). */
+  attempts?: number;
   sayLine?: string;
   /** True when this death spent the last heart → bounce to checkpoint. */
   outOfHearts?: boolean;
@@ -100,6 +114,24 @@ export class DeathOverlay {
         .setAlpha(0);
       this.scene.tweens.add({ targets: line, alpha: 1, delay: 260, duration: 320 });
       this.group.push(line);
+    }
+
+    // Attempt tally with escalating snark at milestones — a badge, not shame.
+    if (!opts.outOfHearts && opts.attempts && opts.attempts >= 2) {
+      const snark = ATTEMPT_SNARK[opts.attempts];
+      const label = `ATTEMPT #${opts.attempts}${snark ? '   —   ' + snark : ''}`;
+      const at = this.scene.add
+        .text(width / 2, height / 2 + 12, label, {
+          fontFamily: FONT.mono,
+          fontSize: '14px',
+          color: hex(snark ? COLOR.warning : COLOR.textMuted),
+        })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(1001)
+        .setAlpha(0);
+      this.scene.tweens.add({ targets: at, alpha: 1, delay: 340, duration: 300 });
+      this.group.push(at);
     }
 
     const retryLabel = opts.outOfHearts ? 'CONTINUE' : 'RETRY';
