@@ -71,7 +71,24 @@ export interface SaveData {
   memory: Record<string, MemoryValue>;
   /** Lightweight play-style profile the brain reads (spec §6, §40). */
   behaviour: BehaviourData;
+  /** Cross-session statistics the brain references (spec §17). */
+  stats: StatsData;
   settings: GameSettings;
+}
+
+/** Persistent play statistics the game remembers about YOU (spec §17). */
+export interface StatsData {
+  /** Total time actually spent in levels, across all sessions (ms). */
+  totalPlayMs: number;
+  /** How many times the game has been launched. */
+  sessions: number;
+  /** Epoch ms of the last time the game was played (for "welcome back"). */
+  lastPlayedAt: number;
+  /** Best completion time per level number (ms). */
+  fastestMs: Record<number, number>;
+  /** Running tallies of YES/NO answers — the game notices your habits. */
+  yes: number;
+  no: number;
 }
 
 /** Raw counters the BehaviourSystem accumulates; derived metrics live there. */
