@@ -32,6 +32,11 @@ export function buildLevel(n: number): LevelData {
   const b = new GridBuilder(plan.cols, plan.rows);
 
   const peaceful = plan.special === 'peaceful';
+  // The director picks this level's guaranteed signature beat up front (seeded
+  // separately so it never shifts the rest of the layout's RNG). Wall levels
+  // get the curated gauntlet; the finale has none.
+  let beat: string | undefined = peaceful ? undefined
+    : plan.special === 'wall' ? 'the-gauntlet' : pickBeat(n);
   const nl = peaceful ? 0.04 : plan.nonlinearity;
   const pUp = 0.12 + nl * 0.12;
   const pDown = 0.1 + nl * 0.1;
@@ -224,7 +229,8 @@ export function buildLevel(n: number): LevelData {
     (px === portalX && py === portalY) || (px === spawnX && py === spawnY);
 
   // A decoy exit somewhere along the path (never the spawn or the real exit).
-  if (!peaceful && plan.mechanics.fakePortal && pathList.length > 8 && rng() < 0.5) {
+  // The 'the-exit-lies' signature forces one (rng() still called → no RNG shift).
+  if (!peaceful && plan.mechanics.fakePortal && pathList.length > 8 && (rng() < 0.5 || beat === 'the-exit-lies')) {
     for (let tries = 0; tries < 8; tries++) {
       const [fx, fy] = pathList[Math.floor(rng() * pathList.length)];
       if ((fx - spawnX) ** 2 + (fy - spawnY) ** 2 > 64 && !isEnd(fx, fy)) { b.fakePortal(fx, fy); break; }
@@ -238,9 +244,45 @@ export function buildLevel(n: number): LevelData {
       if (!isEnd(cx, cy)) b.checkpoint(cx, cy);
     }
   }
-  if (!peaceful && plan.mechanics.fakeCheckpoint && pathList.length > 20 && rng() < 0.4) {
+  if (!peaceful && plan.mechanics.fakeCheckpoint && pathList.length > 20 && (rng() < 0.4 || beat === 'fake-save')) {
     const [fx, fy] = pathList[Math.floor(rng() * pathList.length)];
     if (!isEnd(fx, fy)) b.fakeCheckpoint(fx, fy);
+  }
+
+  // ── DIRECTOR: guarantee this level's signature beat exists (design §11, §38).
+  // Hazard/dynamic beats land on a mid-path floored tile; portal/checkpoint
+  // beats are forced in their blocks above. Wall levels get a curated gauntlet
+  // (a trap combination) with a mercy checkpoint just before it.
+  if (!peaceful) {
+    const tile = signatureTile(b, pathList, spawnX, spawnY, portalX, portalY);
+    const hazardBeats = ['floor-vanishes', 'hidden-ambush', 'behind-you', 'punish-waiting', 'punish-rushing', 'floor-bites'];
+    if (beat === 'the-gauntlet' && tile) {
+      const [gx, gy] = tile;
+      placeCombo(b, plan, gx, gy, rng);
+      // Mercy: a checkpoint a few tiles before the gauntlet so the wall is fair.
+      for (let k = 0; k < pathList.length; k++) {
+        const [cx, cy] = pathList[k];
+        if (cx === gx - 5 && !isEnd(cx, cy) && b.get(cx, cy + 1) === '#') { b.checkpoint(cx, cy); break; }
+      }
+    } else if (hazardBeats.includes(beat!) && tile) {
+      const [sx, sy] = tile;
+      switch (beat) {
+        case 'floor-vanishes':
+          b.set(sx, sy + 1, '.'); // open the floor…
+          b.dynamic({ type: 'falling', x: sx, y: sy + 1, w: 1, h: 0.5, breakDelay: 0.4, respawn: 2.5 }); // …behind a trapdoor lid
+          break;
+        case 'hidden-ambush': b.spike(sx, sy, { hiddenUntilNear: true }); break;
+        case 'behind-you': b.spike(sx, sy, { armAfterPass: true }); break;
+        case 'punish-waiting': b.spike(sx, sy, { trigger: 'idle' }); break;
+        case 'punish-rushing': b.spike(sx, sy, { trigger: 'speed' }); break;
+        case 'floor-bites': b.hazard({ kind: 'zone', x: sx, y: sy, w: 1, h: 1, trigger: 'idle', triggerIdle: 1.1 }); break;
+      }
+    } else if ((hazardBeats.includes(beat!) || beat === 'the-gauntlet') && !tile && plan.mechanics.fakePortal) {
+      // No usable tile — fall back to a decoy exit (needs no floored tile).
+      for (const [fx, fy] of pathList) {
+        if ((fx - spawnX) ** 2 + (fy - spawnY) ** 2 > 64 && !isEnd(fx, fy)) { b.fakePortal(fx, fy); beat = 'the-exit-lies'; break; }
+      }
+    }
   }
 
   const data = b.toLevelData(n, `Level ${n}`);
@@ -249,7 +291,7 @@ export function buildLevel(n: number): LevelData {
   // tiles as you close in, then settles. Targets are on the guaranteed spine
   // (so always reachable) and land on solid floor (so you can stand to catch
   // it). Fair chase, deceptive surprise (design §7).
-  if (!peaceful && plan.mechanics.movingDoor && pathList.length > 12 && rng() < 0.45) {
+  if (!peaceful && plan.mechanics.movingDoor && pathList.length > 12 && (rng() < 0.45 || beat === 'the-exit-runs')) {
     const willBeFloored = (px: number, py: number) => !path.has(`${px},${py + 1}`);
     const targets: Array<{ x: number; y: number }> = [];
     for (let tries = 0; tries < 40 && targets.length < 2; tries++) {
@@ -262,7 +304,53 @@ export function buildLevel(n: number): LevelData {
     if (targets.length) data.portalMoves = targets;
   }
 
+  data.signature = beat;
   return data;
+}
+
+// ── The director's beat vocabulary (design §38). Each is a guaranteed
+// "memorable moment"; the set available grows with the mechanic unlocks. ──
+function beatsFor(level: number): string[] {
+  const list: string[] = [];
+  if (level >= 14) list.push('floor-vanishes');   // the safe platform disappears
+  if (level >= 22) list.push('the-exit-lies');     // a decoy portal
+  if (level >= 35) list.push('hidden-ambush');     // spikes appear on approach
+  if (level >= 41) list.push('behind-you');        // deadly only when you return
+  if (level >= 48) list.push('punish-waiting', 'punish-rushing');
+  if (level >= 57) list.push('fake-save');         // the checkpoint lies
+  if (level >= 60) list.push('floor-bites');       // the floor kills if you loiter
+  if (level >= 70) list.push('the-exit-runs');     // the portal flees
+  if (list.length === 0) list.push('the-exit-lies'); // earliest composed levels
+  return list;
+}
+
+/** Deterministic signature pick — seeded separately from the layout RNG so it
+ *  never perturbs the rest of the level. */
+function pickBeat(n: number): string {
+  const pick = makeRng(Math.imul(n, 40503) >>> 0);
+  const list = beatsFor(planFor(n).level);
+  return list[Math.floor(pick() * list.length)];
+}
+
+/** A mid-path, floored, walkable tile (not spawn/portal/pad/wall) to stamp a
+ *  signature hazard onto. Scans outward from the middle. Null if none fits. */
+function signatureTile(
+  b: GridBuilder, pathList: Array<[number, number]>,
+  spawnX: number, spawnY: number, portalX: number, portalY: number,
+): [number, number] | null {
+  const mid = Math.floor(pathList.length / 2);
+  for (let off = 0; off < pathList.length; off++) {
+    for (const idx of [mid + off, mid - off]) {
+      if (idx < 1 || idx >= pathList.length) continue;
+      const [px, py] = pathList[idx];
+      if ((px === spawnX && py === spawnY) || (px === portalX && py === portalY)) continue;
+      if (Math.abs(px - spawnX) < 5) continue;
+      if (b.get(px, py) !== '.') continue;      // walkable, not a pad/wall/exit
+      if (b.get(px, py + 1) !== '#') continue;   // floored (standable)
+      return [px, py];
+    }
+  }
+  return null;
 }
 
 /** Optionally ferry / bridge a gap (moving platform or invisible bridge). */
