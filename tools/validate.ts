@@ -33,8 +33,18 @@ function validateLevel(n: number): Report {
   if (portals !== 1) reasons.push(`portal count ${portals} (want 1)`);
 
   // The core fairness gate: the exit must be physically reachable from spawn,
-  // accounting for dynamic footing and gravity flips.
-  if (spawns === 1 && portals === 1 && !portalReachable(d)) reasons.push('portal UNREACHABLE');
+  // accounting for dynamic footing and gravity flips. Levels whose real route
+  // needs a switch/door/teleporter (routing the oracle can't trace) use the
+  // lenient check; everything else uses the STRICT check, where a bottomless
+  // pit is NOT walkable — so the composer can never hide unfairness behind the
+  // old "walk the pit floor" heuristic (fairness audit 2026-08-17).
+  const unmodeledRouting =
+    (d.switches?.length ?? 0) > 0 ||
+    (d.teleporters?.length ?? 0) > 0 ||
+    (d.dynamics ?? []).some((x) => x.type === 'door');
+  if (spawns === 1 && portals === 1 && !portalReachable(d, !unmodeledRouting)) {
+    reasons.push(unmodeledRouting ? 'portal UNREACHABLE' : 'portal UNREACHABLE (strict/void)');
+  }
 
   return { level: n, seed: n, valid: reasons.length === 0, reasons };
 }

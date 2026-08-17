@@ -20,8 +20,6 @@
 
 import type { LevelData } from '../core/types';
 
-const cell = (grid: string[], x: number, y: number): string => grid[y]?.[x] ?? '#';
-
 /** A grid copy with dynamic platforms stamped in as solid footing. */
 export function stampDynamics(data: LevelData): string[] {
   const rows = data.grid.map((r) => r.split(''));
@@ -50,22 +48,24 @@ export function stampDynamics(data: LevelData): string[] {
   return rows.map((r) => r.join(''));
 }
 
-// Standable relative to gravity: g=0 needs solid UNDER you (floor below),
-// g=1 (flipped) needs solid ABOVE you (ceiling as foot).
-const standableG = (grid: string[], x: number, y: number, g: 0 | 1): boolean => {
-  if (cell(grid, x, y) === '#') return false;
-  return (g === 0 ? cell(grid, x, y + 1) : cell(grid, x, y - 1)) === '#';
-};
 
 /** Is the exit reachable from spawn? Gravity-aware: a state is (x, y, g) where
  *  g is the gravity direction (0 down, 1 up). Stepping a gravity pad ('G')
  *  flips g in place; the player then "falls" in the new direction to the next
  *  surface. With no pads the BFS never leaves g=0, so ordinary levels behave
  *  exactly as before. Jump reaches ≤3 against gravity, a fall ≤9 with it. */
-export function portalReachable(data: LevelData): boolean {
+export function portalReachable(data: LevelData, strict = false): boolean {
   const grid = stampDynamics(data);
   const rows = grid.length;
   const cols = grid[0].length;
+  // In STRICT mode, out-of-bounds reads as VOID ('.') — the BFS may not "walk"
+  // the bottom of a bottomless pit as if it were ground. Lenient mode (default,
+  // the production gate) treats OOB as solid, matching how the composer builds.
+  const oob = strict ? '.' : '#';
+  const at = (x: number, y: number): string => grid[y]?.[x] ?? oob;
+  const standable = (x: number, y: number, g: 0 | 1): boolean =>
+    at(x, y) !== '#' && (g === 0 ? at(x, y + 1) : at(x, y - 1)) === '#';
+
   let sx = -1, sy = -1, ex = -1, ey = -1;
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
@@ -85,7 +85,7 @@ export function portalReachable(data: LevelData): boolean {
 
     // A gravity pad flips you where you stand; you then fall in the new
     // gravity — modelled as an in-air node the expansion below falls from.
-    if (cell(grid, x, y) === 'G') {
+    if (at(x, y) === 'G') {
       const ng: 0 | 1 = g === 0 ? 1 : 0;
       const k = keyOf(x, y, ng);
       if (!seen.has(k)) { seen.add(k); q.push([x, y, ng]); }
@@ -97,7 +97,7 @@ export function portalReachable(data: LevelData): boolean {
       for (let nx = Math.max(0, x - 5); nx <= Math.min(cols - 1, x + 5); nx++) {
         const k = keyOf(nx, ny, g);
         if (seen.has(k)) continue;
-        if (!standableG(grid, nx, ny, g)) continue;
+        if (!standable(nx, ny, g)) continue;
         seen.add(k);
         q.push([nx, ny, g]);
       }
