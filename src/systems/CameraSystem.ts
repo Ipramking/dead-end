@@ -188,8 +188,8 @@ class CameraSystem {
     if (!this.isDead && !this.isQuestionOpen && !settings.reducedMotion) {
       const player = (scene as any).player;
       if (player && player.body) {
-        const vx = player.body.velocity.x;
-        const vy = player.body.velocity.y;
+        const vx = player.body.vel.x;   // PhysicsBody uses `vel`, not `velocity`
+        const vy = player.body.vel.y;
         const speed = Math.sqrt(vx * vx + vy * vy);
         if (speed > 160) {
           const factor = Phaser.Math.Clamp((speed - 160) / 300, 0, 1);
