@@ -21,6 +21,8 @@ class BackgroundFx {
   private difficulty = 1;
   private special = '';
   private level = 1;
+  private signature = '';
+  private vignette: Phaser.GameObjects.Sprite | null = null;
 
   constructor() {
     bus.on('level:start', (data: any) => {
@@ -58,6 +60,13 @@ class BackgroundFx {
     bus.on('settings:change', () => {
       this.reinit();
     });
+
+    bus.on('victory', () => {
+      const scene = getGame().activeScene;
+      if (scene) {
+        this.playVictoryParticles(scene);
+      }
+    });
   }
 
   private reinit() {
@@ -85,19 +94,21 @@ class BackgroundFx {
 
     this.scene = scene;
 
-    // Capture escalating difficulty and special flags
+    // Capture escalating difficulty, special flags, and signatures
     const levelNum = data?.level ?? game.save.get().currentLevel;
     const plan = planFor(levelNum);
     this.level = levelNum;
     this.difficulty = data?.difficulty ?? plan.difficulty ?? 1;
     this.special = data?.special ?? plan.special ?? '';
+    this.signature = data?.signature ?? (plan as any).signature ?? '';
 
-    const isPeaceful = this.special === 'peaceful';
+    const isPeaceful = this.special === 'peaceful' || this.level === 250;
 
     // Create textures if not present
     this.createGridTexture(scene);
     this.createGlowTexture(scene);
     this.createSparkTexture(scene);
+    this.createVignetteTexture(scene);
 
     const width = VIEW.width;
     const height = VIEW.height;
@@ -122,11 +133,11 @@ class BackgroundFx {
     let skyTopColor = getPaletteColor(COLOR.bg);
     let skyBottomColor = getPaletteColor(COLOR.bgDeep);
 
-    if (isPeaceful) {
+    if (isPeaceful || this.signature === 'safe-pretty') {
       skyTopColor = 0xb2ebf2; // Soft cyan sky
       skyBottomColor = 0xfff9c4; // Soothing yellow sunset
-    } else if (this.difficulty >= 8) {
-      skyTopColor = 0x1b0404; // Hostile reactor red
+    } else if (this.signature === 'the-gauntlet' || this.difficulty >= 8) {
+      skyTopColor = 0x220505; // Volcanic magma red
       skyBottomColor = 0x050101; // Suffocating deep red/black
     } else if (this.difficulty >= 4) {
       skyTopColor = 0x0b070f; // Tense dark violet
@@ -224,6 +235,17 @@ class BackgroundFx {
       this.hostileOverlay.setAlpha(0.04);
     }
 
+    // 5b. Vignette overlay for atmospheric tension and hidden corners
+    if (this.vignette) this.vignette.destroy();
+    this.vignette = null;
+    if (this.difficulty >= 4 && !isPeaceful) {
+      this.vignette = scene.add.sprite(width / 2, height / 2, 'vignette')
+        .setScrollFactor(0)
+        .setDepth(99); // place just behind UI text but in front of gameplay
+      const vigAlpha = 0.2 + (this.difficulty - 4) * 0.12;
+      this.vignette.setAlpha(Phaser.Math.Clamp(vigAlpha, 0.2, 0.92));
+    }
+
     // 6. Ambient drifting sparks (Neon embers rising)
     if (this.sparkEmitter) {
       this.sparkEmitter.destroy();
@@ -231,8 +253,8 @@ class BackgroundFx {
     }
 
     let sparkQuantity = 1;
-    let sparkFreq = 280;
-    let sparkSpeedY = { min: -18, max: -6 };
+    let sparkFreq = Math.max(80, 480 - this.difficulty * 40);
+    let sparkSpeedY = { min: -10 - this.difficulty * 2, max: -4 - this.difficulty };
     let sparkScale = { min: 0.12, max: 0.38 };
     let sparkTints = [COLOR.interactive, COLOR.danger, 0xffa800].map(getPaletteColor);
 
@@ -545,6 +567,29 @@ class BackgroundFx {
     sparks.explode(35);
   }
 
+  private playVictoryParticles(scene: Phaser.Scene) {
+    const { width, height } = VIEW;
+    // Spawn floating golden sparks from bottom of screen continuously
+    const goldSparks = scene.add.particles(0, 0, 'spark-mote', {
+      x: { min: 0, max: width },
+      y: { min: height, max: height + 20 },
+      quantity: 2,
+      frequency: 150,
+      lifespan: { min: 3000, max: 6000 },
+      speedY: { min: -45, max: -15 },
+      speedX: { min: -10, max: 10 },
+      scale: { min: 0.15, max: 0.45 },
+      alpha: { start: 0.8, end: 0 },
+      tint: [0xfff9c4, 0xffd54f, 0xffe082], // Golden palette
+      blendMode: Phaser.BlendModes.ADD
+    });
+    goldSparks.setDepth(2);
+    
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      goldSparks?.destroy();
+    });
+  }
+
   private showMilestoneCard(scene: Phaser.Scene, titleStr: string, subtitleStr: string) {
     const { width, height } = VIEW;
     const scale = getGame().save.get().settings.textScale ?? 1;
@@ -746,12 +791,22 @@ class BackgroundFx {
           }
         }
 
-        // E. Portal: swirling vortex
+        // E. Portal: swirling vortex with escalating additive outer glow
         const portal = level.portal;
         if (portal) {
           const cx = portal.x;
           const cy = portal.y;
           const portalColor = isPeaceful ? 0x00bcd4 : getPaletteColor(COLOR.success);
+          
+          // Faint shimmer on decoy exits if exit signature is active
+          let outerGlowScale = glowScale;
+          if (this.signature === 'the-exit-lies') {
+            outerGlowScale *= 0.4;
+          }
+
+          this.neonGfx.lineStyle(3 * outerGlowScale, portalColor, 0.2 + pulse * 0.18);
+          this.neonGfx.strokeCircle(cx, cy, 24 + pulse * 6);
+
           this.neonGfx.lineStyle(1.5 * glowScale, portalColor, 0.45 + pulse * 0.35);
           this.neonGfx.beginPath();
           for (let i = 0; i < 40; i++) {
@@ -763,6 +818,30 @@ class BackgroundFx {
             else this.neonGfx.lineTo(px, py);
           }
           this.neonGfx.strokePath();
+        }
+
+        // F. Decoy Exit shimmers (signature tell for 'the-exit-lies')
+        if (this.signature === 'the-exit-lies') {
+          for (const fp of level.fakePortals ?? []) {
+            const fcx = fp.x * TILE + TILE / 2;
+            const fcy = fp.y * TILE + TILE / 2;
+            const shimmer = 0.5 + 0.5 * Math.sin(time * 0.03 + fcx);
+            if (Math.random() > 0.85) {
+              this.neonGfx.lineStyle(1.5, 0xff00ff, shimmer * 0.4);
+              this.neonGfx.strokeCircle(fcx, fcy, 16 + Math.random() * 3);
+            }
+          }
+        }
+
+        // G. Deceptive Spikes Warm Amber Tell Line (signature tell for 'floor-bites')
+        if (this.signature === 'floor-bites') {
+          for (const h of level.hazards ?? []) {
+            if (h.kind === 'spike' && (h.spec.trigger || h.spec.hiddenUntilNear)) {
+              const warmColor = 0xffa800; // Warm amber tell
+              this.neonGfx.fillStyle(warmColor, 0.08 + 0.06 * Math.sin(time * 0.02 + h.x));
+              this.neonGfx.fillRect(h.x, h.y + h.h - 3, h.w, 3);
+            }
+          }
         }
       }
     }
@@ -919,6 +998,21 @@ class BackgroundFx {
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 256, 256);
+      canvas.refresh();
+    }
+  }
+
+  private createVignetteTexture(scene: Phaser.Scene) {
+    if (scene.textures.exists('vignette')) return;
+    const canvas = scene.textures.createCanvas('vignette', 512, 288); // 16:9 ratio
+    if (canvas) {
+      const ctx = canvas.context;
+      const grad = ctx.createRadialGradient(256, 144, 100, 256, 144, 280);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(0.5, 'rgba(0, 0, 0, 0.42)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.92)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 288);
       canvas.refresh();
     }
   }

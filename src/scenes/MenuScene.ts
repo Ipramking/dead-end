@@ -39,10 +39,11 @@ export class MenuScene extends Phaser.Scene {
     const game = getGame();
     const returning = game.save.get().currentLevel > 1 || game.save.get().deaths > 0;
 
-    // PLAY (dominant), then well-spaced secondary actions so the larger
+    // PLAY/CONTINUE (dominant), then well-spaced secondary actions so the larger
     // hit areas never overlap.
     const cx = width / 2;
-    makeButton(this, cx, height * 0.52, 'PLAY', () => this.play(), { emphasis: true });
+    const playBtnText = returning ? 'CONTINUE' : 'PLAY';
+    makeButton(this, cx, height * 0.52, playBtnText, () => this.play(), { emphasis: true });
     const startY = height * 0.66;
     const gap = 60;
     makeButton(this, cx, startY, 'SETTINGS', () => {
@@ -66,8 +67,47 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private play(): void {
+    const game = getGame();
+    if (!game.save.get().firstRunDone) {
+      this.showFirstLaunchWarning();
+    } else {
+      this.startLoad();
+    }
+  }
+
+  private startLoad(): void {
     this.cameras.main.fadeOut(300, 9, 10, 15);
     this.time.delayedCall(320, () => this.scene.start('Loading'));
+  }
+
+  private showFirstLaunchWarning(): void {
+    const { width, height } = this.scale;
+    const group: Phaser.GameObjects.GameObject[] = [];
+    const v = veil(this, 0.95);
+    v.setInteractive();
+    
+    const t = this.add.text(width / 2, height * 0.22, 'WARNING', {
+      fontFamily: FONT.display, fontSize: '38px', color: hex(COLOR.danger),
+    }).setOrigin(0.5).setDepth(1001).setLetterSpacing(6);
+    
+    const warningBody = 
+      "DEAD END is a psychological rage-platformer designed to study your behavior.\n\n" +
+      "• This game contains flashing lights, camera shakes, and sudden traps.\n" +
+      "• It will track and remember your actions, deaths, and choices.\n" +
+      "• Some rooms are deceptive and will deliberately mislead you.\n" +
+      "• Proceed only if you accept the experiment.";
+
+    const b = this.add.text(width / 2, height * 0.52, warningBody, {
+      fontFamily: FONT.body, fontSize: '16px', color: hex(COLOR.text2), align: 'center', lineSpacing: 6
+    }).setOrigin(0.5).setDepth(1001);
+
+    const proceedBtn = makeButton(this, width / 2, height * 0.8, 'I ACCEPT', () => {
+      getGame().save.update({ firstRunDone: true });
+      group.forEach((o) => o.destroy());
+      this.startLoad();
+    });
+    proceedBtn.container.setDepth(1001);
+    group.push(v, t, b, proceedBtn.container);
   }
 
   private quit(): void {
