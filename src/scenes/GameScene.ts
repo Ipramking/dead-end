@@ -12,6 +12,7 @@ import { COLOR, FONT, hex } from '../core/theme';
 import { PHYSICS, TILE } from '../core/constants';
 import { getGame } from '../core/GameManager';
 import { bus } from '../core/bus';
+import { debug } from '../core/debug';
 import type { DeathCause } from '../core/types';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { InputManager } from '../input/InputManager';
@@ -317,6 +318,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   // last checkpoint level (1, 10, 20, …), where health refills.
   private die(cause: DeathCause): void {
     if (this.dying) return;
+    if (debug.invincible) return; // dev overlay: walk through everything
     this.dying = true;
     const game = getGame();
 
