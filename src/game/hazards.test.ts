@@ -117,6 +117,60 @@ describe('deceptive hazards (design §5) — same look, different rules', () => 
     expect(h.isLethalNow()).toBe(true);
   });
 
+  it('a land-triggered spike springs the frame the player touches down', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'land' });
+    const b = overlapping();
+    b.onGround = false; // airborne over it
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(false);
+    b.onGround = true; // just landed
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(true);
+  });
+
+  it('a move-triggered spike springs when the player moves within range', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'move' });
+    const b = overlapping();
+    b.vel.x = 0;
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(false);
+    b.vel.x = 40;
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(true);
+  });
+
+  it('a backtrack spike springs only when the player turns back after passing', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'backtrack', triggerRange: 6 });
+    const passing = new PhysicsBody(8 * TILE, 10 * TILE + 2, 22, 30); // moved past to the right
+    passing.vel.x = 60;
+    h.update(dt, passing);
+    expect(h.isLethalNow()).toBe(false);
+    const returning = new PhysicsBody(6 * TILE, 10 * TILE + 2, 22, 30); // coming back left
+    returning.vel.x = -60;
+    h.update(dt, returning);
+    expect(h.isLethalNow()).toBe(true);
+  });
+
+  it('a timer trap arms after its delay regardless of the player', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'timer', triggerDelay: 0.5 });
+    const far = new PhysicsBody(40 * TILE, 10 * TILE, 22, 30); // nowhere near it
+    h.update(0.2, far);
+    expect(h.isLethalNow()).toBe(false);
+    for (let i = 0; i < 6; i++) h.update(0.1, far); // >0.5s total
+    expect(h.isLethalNow()).toBe(true);
+  });
+
+  it('a cooldown trap re-disarms so it can pulse and fire again', () => {
+    const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'move', cooldown: 0.5 });
+    const b = overlapping();
+    b.vel.x = 40;
+    h.update(dt, b);
+    expect(h.isLethalNow()).toBe(true);     // sprang
+    b.vel.x = 0;
+    for (let i = 0; i < 40; i++) h.update(0.02, b); // ~0.8s of stillness > cooldown
+    expect(h.isLethalNow()).toBe(false);    // cooled back down / disarmed
+  });
+
   it('a conditional hazard is lethal only while its channel matches', () => {
     const channels: Record<string, boolean> = { trap: false };
     const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, channel: 'trap' });

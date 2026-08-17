@@ -41,12 +41,22 @@ export interface HazardSpec {
   retractNear?: boolean;      // becomes invisible + inert while the player is close
 
   // behaviour triggers — the trap springs from what the PLAYER does, not
-  // where they are: it pops out (and latches lethal) the moment they jump,
-  // stand still too long, or move too fast within range (design §5, §7).
-  trigger?: 'jump' | 'idle' | 'speed';
+  // where they are (design §5, §7, §8). One unified vocabulary:
+  //   jump   ON_JUMP          — the frame they leave the ground rising
+  //   land   ON_LAND          — the frame they touch down
+  //   speed  ON_MOVE-fast     — moving faster than triggerSpeed (anti-rush)
+  //   move   ON_MOVE          — moving at all within range
+  //   idle   ON_STAND/ON_STOP — standing still ≥ triggerIdle (anti-camp)
+  //   backtrack ON_BACKTRACK  — turning back after passing it
+  //   timer  ON_TIMER         — arms triggerDelay seconds after level start
+  // 'stand' / 'stop' are aliases of 'idle'. With `cooldown` set the trap
+  // re-disarms after firing, so it can pulse and fire again.
+  trigger?: 'jump' | 'land' | 'speed' | 'move' | 'idle' | 'stand' | 'stop' | 'backtrack' | 'timer';
   triggerRange?: number;      // tiles the trigger watches (default 4)
   triggerSpeed?: number;      // px/s that counts as "too fast" (default 210)
   triggerIdle?: number;       // seconds of standing still that trips it (default 1.2)
+  triggerDelay?: number;      // ON_TIMER: seconds from level start before it arms (default 2)
+  cooldown?: number;          // if set, the trap re-disarms this many seconds after springing
   landable?: boolean;         // safe to land on top; sides/below still kill
   /** Shrink the kill box vs the visual (px) — grazing the edge is safe. */
   killInset?: number;
@@ -128,6 +138,7 @@ export class Hazard {
   // behaviour-trigger bookkeeping
   private idleAccum = 0;
   private prevOnGround = true;
+  private armedAt = -1;   // when a triggered trap last sprang (for cooldown re-arm)
 
   bindChannels(channels: Record<string, boolean>): void {
     this.channels = channels;
@@ -160,26 +171,42 @@ export class Hazard {
     if (this.spec.armAfterPass && this.passed) this.armed = true;
     if (this.spec.hiddenUntilNear && Math.abs(px - (this.x + this.w / 2)) < TILE * 3) this.armed = true;
 
-    // Behaviour triggers: watch what the player DOES within range, then latch.
+    // Behaviour triggers: watch what the player DOES, then latch. Covers the
+    // whole ON_* vocabulary; `cooldown` lets a trap re-disarm and fire again.
     this._sprangFrame = false;
-    if (this.spec.trigger && !this.armed) {
-      const range = (this.spec.triggerRange ?? 4) * TILE;
-      const near = Math.abs(px - (this.x + this.w / 2)) < range;
-      if (near) {
-        if (this.spec.trigger === 'jump') {
-          // The frame they leave the ground rising — a jump springs it.
-          if (this.prevOnGround && !body.onGround && body.vel.y < 0) this.armed = true;
-        } else if (this.spec.trigger === 'speed') {
-          if (Math.abs(body.vel.x) > (this.spec.triggerSpeed ?? 210)) this.armed = true;
-        } else if (this.spec.trigger === 'idle') {
-          const still = Math.abs(body.vel.x) < 6 && body.onGround;
-          this.idleAccum = still ? this.idleAccum + dt : 0;
-          if (this.idleAccum > (this.spec.triggerIdle ?? 1.2)) this.armed = true;
-        }
-      } else {
-        this.idleAccum = 0; // reset when they leave the watched zone
+    const trig = this.spec.trigger;
+    if (trig) {
+      // Re-arm: a cooled-down trap disarms so it can spring a second time.
+      if (this.armed && this.spec.cooldown && this.armedAt >= 0 &&
+          this.t - this.armedAt >= this.spec.cooldown) {
+        this.armed = false;
+        this.idleAccum = 0;
       }
-      if (this.armed) this._sprangFrame = true; // it just popped out this frame
+      if (!this.armed) {
+        const range = (this.spec.triggerRange ?? 4) * TILE;
+        const near = Math.abs(px - (this.x + this.w / 2)) < range;
+        let fire = false;
+        if (trig === 'timer') {
+          fire = this.t >= (this.spec.triggerDelay ?? 2);
+        } else if (near) {
+          switch (trig) {
+            case 'jump': fire = this.prevOnGround && !body.onGround && body.vel.y < 0; break;
+            case 'land': fire = !this.prevOnGround && body.onGround; break;
+            case 'speed': fire = Math.abs(body.vel.x) > (this.spec.triggerSpeed ?? 210); break;
+            case 'move': fire = Math.abs(body.vel.x) > 12; break;
+            case 'backtrack': fire = this.passed && body.vel.x < -6 && px < this.right + TILE; break;
+            case 'idle': case 'stand': case 'stop': {
+              const still = Math.abs(body.vel.x) < 6 && body.onGround;
+              this.idleAccum = still ? this.idleAccum + dt : 0;
+              fire = this.idleAccum > (this.spec.triggerIdle ?? 1.2);
+              break;
+            }
+          }
+        } else {
+          this.idleAccum = 0; // reset when they leave the watched zone
+        }
+        if (fire) { this.armed = true; this.armedAt = this.t; this._sprangFrame = true; }
+      }
     }
     this.prevOnGround = body.onGround;
 
