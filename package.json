@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "validate": "vite-node tools/validate.ts",
+    "build": "npm run validate && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "tauri": "tauri",
