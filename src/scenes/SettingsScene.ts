@@ -4,7 +4,6 @@ import { getGame } from '../core/GameManager';
 import { makeButton, veil } from '../ui/uiKit';
 import { VIEW } from '../core/constants';
 import { bus } from '../core/bus';
-import '../core/types-extension';
 
 export class SettingsScene extends Phaser.Scene {
   private returnTo = 'Menu';

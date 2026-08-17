@@ -20,6 +20,7 @@ function defaultSettings(): GameSettings {
     masterVolume: 1,
     musicVolume: 0.8,
     sfxVolume: 1,
+    dialogueVolume: 1,
     screenShake: true,
     reducedMotion: false,
     haptics: true,

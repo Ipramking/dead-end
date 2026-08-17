@@ -6,9 +6,35 @@
 // new level". Touch buttons and control-reversal layer on top here.
 //
 // Desktop: A/Left ←  D/Right →  Space/W/Up = jump  Esc = pause.
+// Gamepad: left stick / D-pad = move, A (button 0) / D-pad-up = jump,
+//   Start (button 9) = pause. Polled via the browser Gamepad API.
 // ─────────────────────────────────────────────────────────────
 
 import { keyDown } from './keyboardState';
+
+const STICK_DEADZONE = 0.35;
+
+/** The first connected gamepad, or null (browser Gamepad API — no Phaser dep). */
+function pad(): Gamepad | null {
+  const gps = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const g of gps) if (g && g.connected) return g;
+  return null;
+}
+
+function padButton(i: number): boolean {
+  const g = pad();
+  return !!g && !!g.buttons[i]?.pressed;
+}
+
+/** -1 / 0 / +1 from the left stick or D-pad. */
+function padMoveX(): number {
+  const g = pad();
+  if (!g) return 0;
+  const ax = g.axes[0] ?? 0;
+  if (ax < -STICK_DEADZONE || g.buttons[14]?.pressed) return -1; // left / D-pad ←
+  if (ax > STICK_DEADZONE || g.buttons[15]?.pressed) return 1;   // right / D-pad →
+  return 0;
+}
 
 export class InputManager {
   private jumpLatched = false;
@@ -30,13 +56,14 @@ export class InputManager {
     if (jumpDown && !this.prevJumpDown) this.jumpLatched = true;
     this.prevJumpDown = jumpDown;
 
-    const pauseDown = keyDown('Escape');
+    const pauseDown = keyDown('Escape') || padButton(9); // gamepad Start
     if (pauseDown && !this.prevPauseDown) this.pauseLatched = true;
     this.prevPauseDown = pauseDown;
   }
 
   private rawJumpDown(): boolean {
-    return keyDown('Space') || keyDown('KeyW') || keyDown('ArrowUp') || this.touchJumpHeld;
+    return keyDown('Space') || keyDown('KeyW') || keyDown('ArrowUp') || this.touchJumpHeld
+      || padButton(0) || padButton(12); // gamepad A / D-pad up
   }
 
   /** -1 left, +1 right, 0 none. Inverted while `reversed` is on. */
@@ -44,6 +71,7 @@ export class InputManager {
     let x = 0;
     if (keyDown('ArrowLeft') || keyDown('KeyA') || this.touchLeft) x -= 1;
     if (keyDown('ArrowRight') || keyDown('KeyD') || this.touchRight) x += 1;
+    x = Math.sign(x + padMoveX());
     return this.reversed ? -x : x;
   }
 

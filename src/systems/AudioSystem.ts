@@ -1,6 +1,5 @@
 import { bus } from '../core/bus';
 import { getGame } from '../core/GameManager';
-import '../core/types-extension';
 
 class AudioSystem {
   private ctx: AudioContext | null = null;
