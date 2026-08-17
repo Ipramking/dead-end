@@ -78,13 +78,22 @@ class CharacterSkin {
     const sprite = playerView.getByName('character-skin-sprite') as Phaser.GameObjects.Sprite | null;
     if (!sprite) return;
 
-    // Generate motion trails when moving fast (e.g. falling or jumping fast)
+    // Generate motion trails when moving fast (e.g. falling or jumping fast) or dashing
     const speed = Math.hypot(player.body.vel.x, player.body.vel.y);
-    if (speed > 180) {
+    const isDashing = player.isDashing || player.state === 'dash';
+    if (isDashing) {
+      this.trailTimer -= delta;
+      if (this.trailTimer <= 0) {
+        this.trailTimer = 22; // super frequent trails during dash
+        const colors = [0x00d1ff, 0xff00ff, 0x00ffcc];
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        this.spawnAfterimage(scene, playerView.x, playerView.y, sprite, color);
+      }
+    } else if (speed > 180) {
       this.trailTimer -= delta;
       if (this.trailTimer <= 0) {
         this.trailTimer = 75; // Spawn every 75ms
-        this.spawnAfterimage(scene, playerView.x, playerView.y, sprite);
+        this.spawnAfterimage(scene, playerView.x, playerView.y, sprite, 0x00d1ff);
       }
     } else {
       this.trailTimer = 0;
@@ -97,7 +106,9 @@ class CharacterSkin {
        (player.body.againstRight && player.facing === 1));
 
     // Determine animation
-    if (this.isLanding) {
+    if (isDashing) {
+      sprite.play('char-dash', true);
+    } else if (this.isLanding) {
       sprite.play('char-land', true);
     } else if (isWallSlide) {
       sprite.play('char-wall-slide', true);
@@ -112,7 +123,7 @@ class CharacterSkin {
     }
   }
 
-  private spawnAfterimage(scene: Phaser.Scene, x: number, y: number, sourceSprite: Phaser.GameObjects.Sprite) {
+  private spawnAfterimage(scene: Phaser.Scene, x: number, y: number, sourceSprite: Phaser.GameObjects.Sprite, tintColor = 0x00d1ff) {
     const playerView = sourceSprite.parentContainer;
     if (!playerView) return;
 
@@ -120,16 +131,21 @@ class CharacterSkin {
     const afterimage = scene.add.sprite(x, y, 'character-sheet', sourceSprite.frame.name);
     afterimage.setDepth(9); // Render behind the player view container (depth 10)
     afterimage.setScale(playerView.scaleX, playerView.scaleY);
-    afterimage.setAlpha(0.4);
-    afterimage.setTint(0x00d1ff); // Neon cyan speed trail
+    
+    const settings = getGame().save.get().settings;
+    const baseAlpha = settings.reducedMotion ? 0.2 : 0.55;
+    afterimage.setAlpha(baseAlpha);
+    
+    afterimage.setTint(tintColor); // Custom neon color
     afterimage.setBlendMode(Phaser.BlendModes.ADD);
 
+    const duration = settings.reducedMotion ? 180 : 320;
     scene.tweens.add({
       targets: afterimage,
       alpha: 0,
-      scaleX: playerView.scaleX * 0.82,
-      scaleY: playerView.scaleY * 0.82,
-      duration: 260,
+      scaleX: playerView.scaleX * 0.75,
+      scaleY: playerView.scaleY * 0.75,
+      duration: duration,
       ease: 'Sine.easeOut',
       onComplete: () => {
         afterimage.destroy();
@@ -140,8 +156,8 @@ class CharacterSkin {
   private generateCharacterSheet(scene: Phaser.Scene) {
     if (scene.textures.exists('character-sheet')) return;
 
-    // 9 frames * 32 width, 32 height
-    const canvas = scene.textures.createCanvas('character-sheet', 32 * 9, 32);
+    // 10 frames * 32 width, 32 height
+    const canvas = scene.textures.createCanvas('character-sheet', 32 * 10, 32);
     if (!canvas) return;
     const ctx = canvas.context;
 
@@ -309,10 +325,44 @@ class CharacterSkin {
       drawBaseBody(cx, cy + 3, 24, 20);
     }
 
-    // CRITICAL: register the nine 32×32 sub-frames, otherwise the sprite
-    // shows the WHOLE 288px sheet at once (a static row of characters) and
-    // generateFrameNumbers finds nothing to animate.
-    for (let i = 0; i < 9; i++) {
+    // Frame 9: Dash (squashed flat horizontally and stretched back)
+    {
+      const cx = 32 * 9 + 16;
+      const cy = 16;
+      ctx.strokeStyle = '#0b0d11';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      // Streaking cape/robes trailing back
+      ctx.moveTo(cx - 8, cy + 3); ctx.lineTo(cx - 14, cy + 3);
+      ctx.moveTo(cx - 6, cy + 9); ctx.lineTo(cx - 12, cy + 9);
+      ctx.stroke();
+
+      // Flat aerodynamic robe body
+      ctx.fillStyle = '#ff3b3b';
+      ctx.beginPath();
+      ctx.ellipse(cx - 1, cy + 6, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hood pulled back
+      ctx.beginPath();
+      ctx.ellipse(cx - 1, cy - 2, 10, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Face cutout looking right
+      ctx.fillStyle = '#0b0d11';
+      ctx.beginPath();
+      ctx.ellipse(cx + 4, cy - 2, 4, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing eyes narrowed
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx + 6, cy - 2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // CRITICAL: register the ten 32×32 sub-frames
+    for (let i = 0; i < 10; i++) {
       canvas.add(i, 0, i * 32, 0, 32, 32);
     }
 
@@ -357,6 +407,11 @@ class CharacterSkin {
     scene.anims.create({
       key: 'char-land',
       frames: [{ key: 'character-sheet', frame: '8' }],
+    });
+
+    scene.anims.create({
+      key: 'char-dash',
+      frames: [{ key: 'character-sheet', frame: '9' }],
     });
   }
 }
