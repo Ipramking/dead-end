@@ -7,17 +7,7 @@
 
 import type { LevelData } from '../core/types';
 import { Level } from './Level';
-import { LEVEL_01 } from './levels/level01';
-import { LEVEL_02 } from './levels/level02';
-import { LEVEL_03 } from './levels/level03';
-import { LEVEL_04 } from './levels/level04';
-import { LEVEL_05 } from './levels/level05';
-import { TUTORIALS } from './levels/tutorials';
-import { buildLevel, TOTAL_LEVELS } from './composer';
-
-// Hand-authored tutorials (1..N). Levels 1–5 are their own files; 6–20 are
-// authored in tutorials.ts. Beyond these, the composer takes over at 21+.
-const REGISTRY: LevelData[] = [LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, ...TUTORIALS];
+import { dataFor, TOTAL_LEVELS } from './registry';
 
 export class LevelManager {
   get count(): number {
@@ -25,11 +15,9 @@ export class LevelManager {
   }
 
   /** Data for a 1-based level number: tutorial from the registry, else the
-   *  deterministic composer. Clamped to [1, TOTAL_LEVELS]. */
+   *  deterministic composer (see game/registry). */
   dataFor(level: number): LevelData {
-    const n = Math.min(Math.max(1, level), TOTAL_LEVELS);
-    if (n <= REGISTRY.length) return REGISTRY[n - 1];
-    return buildLevel(n);
+    return dataFor(level);
   }
 
   /** Build a fresh runtime Level for a 1-based level number. */
