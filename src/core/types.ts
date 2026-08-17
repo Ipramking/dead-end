@@ -104,6 +104,7 @@ export interface GameSettings {
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
+  dialogueVolume: number; // the game's voice channel (spec §30)
   screenShake: boolean;
   reducedMotion: boolean;
   haptics: boolean;
