@@ -22,9 +22,6 @@ import type { LevelData } from '../core/types';
 
 const cell = (grid: string[], x: number, y: number): string => grid[y]?.[x] ?? '#';
 
-const standable = (grid: string[], x: number, y: number): boolean =>
-  cell(grid, x, y) !== '#' && cell(grid, x, y + 1) === '#';
-
 /** A grid copy with dynamic platforms stamped in as solid footing. */
 export function stampDynamics(data: LevelData): string[] {
   const rows = data.grid.map((r) => r.split(''));
@@ -53,7 +50,18 @@ export function stampDynamics(data: LevelData): string[] {
   return rows.map((r) => r.join(''));
 }
 
-/** Is the exit reachable from spawn, accounting for dynamic footing? */
+// Standable relative to gravity: g=0 needs solid UNDER you (floor below),
+// g=1 (flipped) needs solid ABOVE you (ceiling as foot).
+const standableG = (grid: string[], x: number, y: number, g: 0 | 1): boolean => {
+  if (cell(grid, x, y) === '#') return false;
+  return (g === 0 ? cell(grid, x, y + 1) : cell(grid, x, y - 1)) === '#';
+};
+
+/** Is the exit reachable from spawn? Gravity-aware: a state is (x, y, g) where
+ *  g is the gravity direction (0 down, 1 up). Stepping a gravity pad ('G')
+ *  flips g in place; the player then "falls" in the new direction to the next
+ *  surface. With no pads the BFS never leaves g=0, so ordinary levels behave
+ *  exactly as before. Jump reaches ≤3 against gravity, a fall ≤9 with it. */
 export function portalReachable(data: LevelData): boolean {
   const grid = stampDynamics(data);
   const rows = grid.length;
@@ -68,18 +76,30 @@ export function portalReachable(data: LevelData): boolean {
   }
   if (sx < 0 || ex < 0) return false;
 
-  const seen = new Set<string>([`${sx},${sy}`]);
-  const q: Array<[number, number]> = [[sx, sy]];
+  const keyOf = (x: number, y: number, g: 0 | 1) => `${x},${y},${g}`;
+  const seen = new Set<string>([keyOf(sx, sy, 0)]);
+  const q: Array<[number, number, 0 | 1]> = [[sx, sy, 0]];
   while (q.length) {
-    const [x, y] = q.shift()!;
+    const [x, y, g] = q.shift()!;
     if (x === ex && y === ey) return true;
-    for (let ny = Math.max(0, y - 3); ny <= Math.min(rows - 1, y + 9); ny++) {
+
+    // A gravity pad flips you where you stand; you then fall in the new
+    // gravity — modelled as an in-air node the expansion below falls from.
+    if (cell(grid, x, y) === 'G') {
+      const ng: 0 | 1 = g === 0 ? 1 : 0;
+      const k = keyOf(x, y, ng);
+      if (!seen.has(k)) { seen.add(k); q.push([x, y, ng]); }
+    }
+
+    // Jump ≤3 against gravity, fall ≤9 with it (mirrored when flipped).
+    const [loDy, hiDy] = g === 0 ? [-3, 9] : [-9, 3];
+    for (let ny = Math.max(0, y + loDy); ny <= Math.min(rows - 1, y + hiDy); ny++) {
       for (let nx = Math.max(0, x - 5); nx <= Math.min(cols - 1, x + 5); nx++) {
-        const key = `${nx},${ny}`;
-        if (seen.has(key)) continue;
-        if (!standable(grid, nx, ny)) continue;
-        seen.add(key);
-        q.push([nx, ny]);
+        const k = keyOf(nx, ny, g);
+        if (seen.has(k)) continue;
+        if (!standableG(grid, nx, ny, g)) continue;
+        seen.add(k);
+        q.push([nx, ny, g]);
       }
     }
   }

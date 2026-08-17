@@ -53,6 +53,21 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect(any).toBe(true);
   });
 
+  it('builds flip-gravity chambers that are beatable via the ceiling route', () => {
+    let found = false;
+    for (let n = 78; n <= 200 && !found; n++) {
+      const d = buildLevel(n);
+      const pads = d.grid.join('').match(/G/g)?.length ?? 0;
+      if (pads >= 2) { // an entry + exit pad = a chamber
+        found = true;
+        // The floor is walled off inside — only the gravity-aware BFS (which
+        // walks the ceiling after a flip) proves the exit is reachable.
+        expect(portalReachable(d)).toBe(true);
+      }
+    }
+    expect(found).toBe(true);
+  });
+
   it('terrain turns against you: crushing walls + treacherous floor, still beatable', () => {
     let wall = false, floor = false;
     for (let n = 96; n <= 200; n++) {
