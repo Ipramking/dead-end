@@ -31,6 +31,12 @@ getGame();
 // Attach the global keyboard listener once, so held keys survive level swaps.
 initKeyboardState();
 
+// Dev-only inspector — dynamically imported so it is tree-shaken out of
+// production builds entirely (design §43: no debug functionality shipped).
+if (import.meta.env.DEV) {
+  import('./systems/DebugOverlay').then((m) => m.initDebugOverlay());
+}
+
 // Dev jump: ?level=N starts (and resumes) from any level for testing.
 // Also skips the intro so it's fast. Not a real level-select (design §2).
 {
