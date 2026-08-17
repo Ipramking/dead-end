@@ -23,6 +23,10 @@ export interface LevelData {
   name: string;
   /** Biome / world index (1 = Quiet Garden). Drives environment palette. */
   world: number;
+  /** The level's guaranteed "memorable moment" — a seed-deterministic signature
+   *  beat the director forces so every level has one (design §11, §38). Used by
+   *  tooling/tests; may drive dialogue. Undefined for the peaceful finale. */
+  signature?: string;
   /** ASCII rows describing the tile grid. */
   grid: string[];
   /** Moving / deceptive / crumbling platforms layered over the grid (§6–7). */

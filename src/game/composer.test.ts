@@ -120,6 +120,19 @@ describe('level composer — 250 levels, always beatable (design §14, §15)', (
     expect(found).toBe(true);
   });
 
+  it('the director gives every composed level a deterministic signature beat', () => {
+    for (let n = 30; n <= 249; n++) {
+      expect(buildLevel(n).signature, `level ${n} signature`).toBeTruthy();
+    }
+    // Wall milestones are the curated gauntlet.
+    for (const w of [30, 50, 100, 200, 240]) {
+      expect(buildLevel(w).signature).toBe('the-gauntlet');
+    }
+    // Deterministic: same number → same beat.
+    expect(buildLevel(137).signature).toBe(buildLevel(137).signature);
+    expect(buildLevel(250).signature).toBeUndefined(); // the peaceful finale
+  });
+
   it('level 250 is the peaceful finale — no traps', () => {
     const finale = buildLevel(250);
     expect((finale.hazards ?? []).length).toBe(0);

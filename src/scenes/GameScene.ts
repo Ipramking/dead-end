@@ -135,6 +135,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       world: this.level.data.world,
       difficulty: planFor(levelNum).difficulty, // 1..10, for escalating atmosphere
       special: planFor(levelNum).special ?? '',
+      signature: this.level.data.signature ?? '', // the level's memorable beat (§38)
     });
 
     // Question triggers: a beat after the level settles, and once more at a
