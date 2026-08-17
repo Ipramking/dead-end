@@ -11,6 +11,7 @@
 export type GameEventName =
   | 'jump'
   | 'land'
+  | 'dash'
   | 'death'
   | 'death:fake'
   | 'portal'

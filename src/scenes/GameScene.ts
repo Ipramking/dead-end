@@ -120,6 +120,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.spawnParticles();
 
     this.player = new Player(this, this.world, this.controls, this.level.spawn.x, this.level.spawn.y);
+    this.player.setDashEnabled(levelNum >= 60); // the dash is unlocked partway through
 
     // Camera: follow the player within the level bounds.
     const cam = this.cameras.main;
@@ -164,6 +165,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
 
     // Deep in, the game weaponizes how YOU play — and says so.
     this.time.delayedCall(1500, () => this.maybeHabitCallout(levelNum));
+
+    // The dash unlock: the game hands you a new toy, exactly once.
+    if (levelNum >= 60 && Number(game.memory.get('dash_shown', 0)) === 0) {
+      game.memory.set('dash_shown', 1);
+      this.time.delayedCall(900, () => game.speak('A gift. Shift to dash.'));
+    }
 
     // The game mutters to itself periodically once it's awake (Baby decides
     // whether to actually speak, and a line may quietly do something).

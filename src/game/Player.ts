@@ -17,7 +17,12 @@ import type { InputManager } from '../input/InputManager';
 const W = 22;
 const H = 30;
 
-export type PlayerState = 'idle' | 'run' | 'jump' | 'fall';
+// Dash: a short, flat horizontal burst — a new toy unlocked mid-game (§ fun).
+const DASH_SPEED = PHYSICS.maxRunSpeed * 2.6;
+const DASH_TIME = 0.13;      // seconds of burst
+const DASH_COOLDOWN = 0.45;  // seconds before you can dash again
+
+export type PlayerState = 'idle' | 'run' | 'jump' | 'fall' | 'dash';
 
 export class Player {
   readonly body: PhysicsBody;
@@ -34,6 +39,18 @@ export class Player {
   private squashY = 1;
   private blinkTimer = 0;
   private blinking = false;
+
+  // Dash state.
+  private dashEnabled = false;
+  private dashing = false;
+  private dashTimer = 0;
+  private dashCd = 0;
+  private dashDir: 1 | -1 = 1;
+  private airDashUsed = false;
+
+  /** The dash is a gift the game hands you partway through (level ≥ 60). */
+  setDashEnabled(on: boolean): void { this.dashEnabled = on; }
+  get isDashing(): boolean { return this.dashing; }
 
   constructor(
     scene: Phaser.Scene,
@@ -58,6 +75,10 @@ export class Player {
     this.dead = false;
     this.coyote = 0;
     this.buffer = 0;
+    this.dashing = false;
+    this.dashTimer = 0;
+    this.dashCd = 0;
+    this.airDashUsed = false;
     this.view.setVisible(true);
     this.view.setAlpha(1);
   }
@@ -67,17 +88,40 @@ export class Player {
     if (this.dead) return;
     const move = this.input.moveX();
 
-    // Horizontal: accelerate toward target speed, or brake with friction.
-    const target = move * PHYSICS.maxRunSpeed;
-    const accel = this.body.onGround ? PHYSICS.moveAccel : PHYSICS.airAccel;
-    if (move !== 0) {
-      this.facing = move > 0 ? 1 : -1;
-      if (this.body.vel.x < target) this.body.vel.x = Math.min(target, this.body.vel.x + accel * dt);
-      else if (this.body.vel.x > target) this.body.vel.x = Math.max(target, this.body.vel.x - accel * dt);
+    // ── Dash: timers, then maybe start a new burst ──
+    this.dashCd = Math.max(0, this.dashCd - dt);
+    if (this.body.onGround) this.airDashUsed = false;
+    if (this.dashEnabled && this.dashCd <= 0 && !this.dashing &&
+        (this.body.onGround || !this.airDashUsed) && this.input.consumeDashPress()) {
+      this.dashDir = (move !== 0 ? Math.sign(move) : this.facing) as 1 | -1;
+      this.facing = this.dashDir;
+      this.dashing = true;
+      this.dashTimer = DASH_TIME;
+      this.dashCd = DASH_COOLDOWN;
+      if (!this.body.onGround) this.airDashUsed = true;
+      this.squashX = 1.45; this.squashY = 0.68;
+      bus.emit('dash');
+    }
+
+    if (this.dashing) {
+      // A flat, committed burst — overrides normal acceleration + gravity.
+      this.dashTimer -= dt;
+      this.body.vel.x = this.dashDir * DASH_SPEED;
+      this.body.vel.y = 0;
+      if (this.dashTimer <= 0) this.dashing = false;
     } else {
-      const brake = (this.body.onGround ? PHYSICS.groundFriction : PHYSICS.airDrag) * dt;
-      if (this.body.vel.x > 0) this.body.vel.x = Math.max(0, this.body.vel.x - brake);
-      else if (this.body.vel.x < 0) this.body.vel.x = Math.min(0, this.body.vel.x + brake);
+      // Horizontal: accelerate toward target speed, or brake with friction.
+      const target = move * PHYSICS.maxRunSpeed;
+      const accel = this.body.onGround ? PHYSICS.moveAccel : PHYSICS.airAccel;
+      if (move !== 0) {
+        this.facing = move > 0 ? 1 : -1;
+        if (this.body.vel.x < target) this.body.vel.x = Math.min(target, this.body.vel.x + accel * dt);
+        else if (this.body.vel.x > target) this.body.vel.x = Math.max(target, this.body.vel.x - accel * dt);
+      } else {
+        const brake = (this.body.onGround ? PHYSICS.groundFriction : PHYSICS.airDrag) * dt;
+        if (this.body.vel.x > 0) this.body.vel.x = Math.max(0, this.body.vel.x - brake);
+        else if (this.body.vel.x < 0) this.body.vel.x = Math.min(0, this.body.vel.x + brake);
+      }
     }
 
     // Coyote + buffer timers.
@@ -96,6 +140,7 @@ export class Player {
       this.buffer = 0;
       this.coyote = 0;
       this.jumpConsumed = false;
+      this.dashing = false; // a jump cancels a dash → dash-jump
       this.squashX = 0.7;
       this.squashY = 1.35; // stretch along the launch
       bus.emit('jump');
@@ -123,6 +168,7 @@ export class Player {
   }
 
   private updateState(): void {
+    if (this.dashing) { this.state = 'dash'; return; }
     if (!this.body.onGround) {
       // Rising = moving against gravity.
       const rising = this.body.vel.y * this.world.gravity.y < 0;
