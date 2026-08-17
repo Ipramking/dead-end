@@ -63,13 +63,19 @@ export function buildLevel(n: number): LevelData {
   let shaft = 0;                 // steps remaining; >0 = climbing, <0 = descending
   let bandLo = 0, bandHi = 0;    // the switchback's horizontal band
 
+  // Flip-gravity chamber state: lay a flat floored run now, stamp the ceiling +
+  // blocking wall + pads after floors are known. GZ_HEAD = floor→ceiling gap.
+  const GZ_W = 11, GZ_HEAD = 6;
+  let flat = 0, flatStartX = 0;
+  const chambers: Array<{ x0: number; x1: number; y: number }> = [];
+
   for (let i = 0; i < plan.pathLength; i++) {
     if (x <= 2) dir = 1;
     if (x >= plan.cols - 3) dir = -1;
 
     // Maybe START a shaft: needs vertical room and a quiet stretch ahead.
     if (
-      shaft === 0 && !peaceful && plan.mechanics.shafts &&
+      shaft === 0 && flat === 0 && !peaceful && plan.mechanics.shafts &&
       i < plan.pathLength - 6 && y > 8 && y < plan.rows - 8 && rng() < 0.04
     ) {
       const climb = rng() < 0.55; // climbs a touch more often than it drops
@@ -78,8 +84,24 @@ export function buildLevel(n: number): LevelData {
       bandHi = Math.min(plan.cols - 3, x + 3);
     }
 
+    // Maybe START a gravity chamber: a flat rightward run with headroom.
+    if (
+      shaft === 0 && flat === 0 && !peaceful && plan.mechanics.gravityZones &&
+      dir === 1 && i < plan.pathLength - GZ_W - 2 && y >= GZ_HEAD + 2 &&
+      y < plan.rows - 4 && x + GZ_W + 2 < plan.cols - 3 && rng() < 0.03
+    ) {
+      flat = GZ_W;
+      flatStartX = x;
+    }
+
     const r = rng();
-    if (shaft !== 0) {
+    if (flat > 0) {
+      // Lay one flat floored tile (constant elevation) for the chamber.
+      x = Math.min(plan.cols - 3, x + 1);
+      walk(x, y);
+      flat -= 1;
+      if (flat === 0) chambers.push({ x0: flatStartX, x1: x, y });
+    } else if (shaft !== 0) {
       // One switchback step: move sideways within the band (bounce off edges),
       // change elevation by one — a diagonal step always has footing below.
       const climbing = shaft > 0;
@@ -140,6 +162,9 @@ export function buildLevel(n: number): LevelData {
   // never under spawn or the portal — fair by construction, deadly by surprise.
   const flooredNeighbour = (nx: number, ny: number) =>
     path.has(`${nx},${ny}`) && !path.has(`${nx},${ny + 1}`);
+  // Chamber floor tiles must stay solid (no trapdoors inside a gravity chamber).
+  const chamberTile = new Set<string>();
+  for (const c of chambers) for (let px = c.x0; px <= c.x1; px++) chamberTile.add(`${px},${c.y}`);
   const traps = new Set<string>();
   for (const key of path) {
     const [px, py] = key.split(',').map(Number);
@@ -150,6 +175,7 @@ export function buildLevel(n: number): LevelData {
       Math.abs(px - spawnX) > 3 &&
       flooredNeighbour(px - 1, py) && flooredNeighbour(px + 1, py) &&
       !traps.has(`${px - 1},${py}`) && !traps.has(`${px + 1},${py}`) && // no adjacent trapdoors
+      !chamberTile.has(`${px},${py}`) && // keep gravity-chamber floors solid
       rng() < 0.06;
     if (canTrapdoor) {
       b.dynamic({ type: 'falling', x: px, y: py + 1, w: 1, h: 0.5, breakDelay: 0.4, respawn: 2.5 });
@@ -168,6 +194,31 @@ export function buildLevel(n: number): LevelData {
   }
   b.spawn(spawnX, spawnY);
   b.portal(portalX, portalY);
+
+  // Stamp any recorded flip-gravity chambers now that floors + P/E are set. A
+  // chamber roofs its flat run, drops a wall too tall to jump across the floor,
+  // and adds a pad to flip UP onto the ceiling + a pad to flip back DOWN past
+  // the wall. Skip if the overhead got used, or spawn/portal sits inside — the
+  // run then just stays ordinary floor (still valid). The gravity-aware oracle
+  // proves the ceiling route, so it remains beatable.
+  for (const c of chambers) {
+    const ceil = c.y - GZ_HEAD;
+    const walk = ceil + 1;
+    const wallX = Math.floor((c.x0 + c.x1) / 2);
+    if (ceil < 1) continue;
+    let clear = true;
+    for (let px = c.x0; px <= c.x1 && clear; px++) {
+      for (let py = ceil; py < c.y && clear; py++) if (b.get(px, py) !== '.') clear = false;
+      if (b.get(px, c.y + 1) !== '#') clear = false; // the run must be floored
+      if ((spawnY === c.y || portalY === c.y) &&
+          (spawnX >= c.x0 && spawnX <= c.x1 || portalX >= c.x0 && portalX <= c.x1)) clear = false;
+    }
+    if (!clear) continue;
+    for (let px = c.x0; px <= c.x1; px++) b.set(px, ceil, '#');       // ceiling slab
+    for (let py = walk + 1; py <= c.y; py++) b.set(wallX, py, '#');   // wall (leaves `walk` clear)
+    b.set(c.x0 + 1, c.y, 'G');     // flip UP to the ceiling
+    b.set(c.x1 - 1, walk, 'G');    // flip back DOWN past the wall
+  }
 
   const isEnd = (px: number, py: number) =>
     (px === portalX && py === portalY) || (px === spawnX && py === spawnY);
