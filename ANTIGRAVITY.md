@@ -1,6 +1,46 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 12 (current) — the polish pass: make it feel PREMIUM
+> ## ROUND 13 (current) — make the new toys FEEL amazing
+> Round 12 (escalating atmosphere, per-signature tells, audio polish, finale,
+> menu/loading) is **merged** — great work. Since then I added a "fun pass" on
+> the gameplay side, and it needs your feel/juice. Branch `feat/antigravity-13`
+> off latest `master`. Same hands-off rules (no gameplay/geometry/content/logic
+> files; layer via bus + getGame() seams + your own systems/FX/UI). Builds green,
+> `npm test` + `npm run validate` pass. PR to master.
+>
+> New seams I added for you:
+>   - **DASH** (unlocked level ≥ 60): emits a `bus.emit('dash')` on each dash, the
+>     Player has a new state `'dash'`, and `getGame().activeScene.player.isDashing`
+>     is true during the burst (~0.13s). Give it EVERYTHING: a sharp whoosh SFX
+>     (via AudioSystem, respect sfxVolume), a motion trail / afterimage streak in
+>     the dash direction, a tiny speed-line screen effect, and a distinct dash
+>     pose/anim in CharacterSkin (read the 'dash' state). Make it the most
+>     satisfying button in the game. Respect settings.reducedMotion (tone down).
+>   - **The dash needs a MOBILE button.** In TouchControls add a dash button
+>     (bottom-right cluster, big touch target, no overlap with jump) that calls
+>     `getGame().activeControls?.setTouch({ dash: true })` on press. Also confirm
+>     the on-screen controls don't cover the playfield on small screens.
+>   - **GAMEPAD** already works (I wired it): left stick/D-pad move, A jump, Start
+>     pause, X/bumper dash — verify the mapping feels right on a real pad.
+>
+> Do NOT edit these (they're mine, and gameplay-coupled): the GHOST replay (a
+> faint dot in GameScene that zips through your last run — leave it; suggest
+> ideas in the PR and I'll implement), the ATTEMPT-snark death overlay, and the
+> HABIT-callout traps. But your `speak` audio + camera already react to those, so
+> they'll feel richer for free.
+>
+> Also: the dash "unlock" moment (level 60) currently just speaks a line. If you
+> want to flourish it (a shimmer / chime when the gift is granted), tell me and
+> I'll fire a dedicated bus event you can hang visuals on.
+>
+> Quality bar: dashing should feel CRISP and powerful; the game should feel
+> alive and premium on both desktop AND a real phone. PR to master; flag any
+> gameplay bug rather than editing gameplay files.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 12 — the polish pass: make it feel PREMIUM
 > Round 11 (per-cause death FX, CameraSystem, particle pooling, Phaser
 > code-split, music layers, dialogue-volume) is **merged** — excellent, it wired
 > to every seam cleanly. This round is the final FEEL pass (design §24–28, §29,
