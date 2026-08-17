@@ -1,6 +1,52 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 10 (current) — ship the platforms + the polish you skipped
+> ## ROUND 12 (current) — the polish pass: make it feel PREMIUM
+> Round 11 (per-cause death FX, CameraSystem, particle pooling, Phaser
+> code-split, music layers, dialogue-volume) is **merged** — excellent, it wired
+> to every seam cleanly. This round is the final FEEL pass (design §24–28, §29,
+> §46). Branch `feat/antigravity-12` off latest `master`. Same hands-off rules
+> (no gameplay/geometry/content/logic files; layer via bus + getGame() seams +
+> your own systems/FX/UI). Builds green, `npm test` + `npm run validate` pass.
+>
+> 1. **Atmosphere that escalates with progression (§24).** Use `difficulty`
+>    (1..10) + `special` + `signature` from the `level:start` bus to ramp the
+>    mood: early levels calm/clean, deep levels tenser, more unsettling. Refine
+>    BackgroundFx (parallax/drift/ambient particles), transitions, portal glow.
+>    Keep contrast HIGH and gameplay objects READABLE — don't over-bloom. The
+>    environment should sometimes *hide* information (that's the deception).
+> 2. **Per-signature mood (§25, §42).** `level:start` now carries `signature`
+>    (e.g. 'the-exit-lies', 'floor-bites', 'fake-death', 'the-gauntlet'). Give a
+>    subtle, LEARNABLE visual/audio tell to a few of them — a faint shimmer on a
+>    lying portal, a too-quiet room, a slightly-off floor tint — without
+>    over-telling. Environmental psychology: some rooms should look SAFE/pretty
+>    and some empty rooms should feel calm right before they bite. (I'm authoring
+>    the actual set-piece LEVELS in parallel; you make them READ.)
+> 3. **Audio polish (§26).** You added music layers — now refine cross-fades,
+>    make trap SFX readable, use deliberate SILENCE in tense moments, and give
+>    Level 250 its own calm track. A few trap cues may mislead, but stay fair.
+> 4. **Level 250 finale presentation (§28).** React to the `victory` bus event:
+>    a calm, beautiful finale — soft music swell, gentle particles, a congrat_
+>    ulation beat, then the developer-message moment. The twist LOGIC + the
+>    beat sequence are MINE (VictoryScene / GameManager.finishGame — do NOT edit
+>    those); you layer the music/visuals via the bus so it lands as a real
+>    ending, not corrupted data. If you need an extra event fired from the
+>    finale, tell me and I'll add it.
+> 5. **Menu / loading / first-launch polish (§29).** Atmospheric menu that hints
+>    at the game's personality (PLAY/CONTINUE dominant, no level-select),
+>    flavored loading text, the once-only first-launch warning. Subtle, premium.
+> 6. **Carryover — on real hardware.** Confirm audio isn't harsh/repetitive,
+>    character anims (idle/run/jump/fall/land) read, touch controls don't overlap
+>    the playfield, and the new GAMEPAD input feels right (I added it: left stick/
+>    D-pad move, A jump, Start pause).
+>
+> Quality bar (§46): does it feel memorable, alive, premium? Does Level 30 feel
+> like a transformation, 100 more dangerous, 200 like mastery, 250 like an actual
+> finale? PR to master; flag any gameplay bug rather than editing gameplay files.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 10 — ship the platforms + the polish you skipped
 > Round 9 (trap tells + audio stings) is **merged to `master`** — thank you, it
 > reads great. Two bugs were fixed on merge (noted so you can learn the seam):
 > (1) your update handler called `h.update()`/`d.update()`, but GameScene's fixed
