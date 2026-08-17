@@ -111,6 +111,9 @@ class AudioSystem {
       this.currentSignature = 'victory';
       this.playVictoryChime();
     });
+    bus.on('dash', () => {
+      this.playDashSFX();
+    });
 
     // Listen to UI clicks via custom buttons pointerup if possible, or we can listen to click events.
     window.addEventListener('pointerup', (e) => {
@@ -710,6 +713,42 @@ class AudioSystem {
       this.playSFXNoteAtTime(freq, now + i * 0.08, 0.4, 'sine', 0.18);
       this.playSFXNoteAtTime(freq * 1.5, now + i * 0.08, 0.35, 'triangle', 0.08);
     });
+  }
+
+  private playDashSFX() {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    try {
+      const bufferSize = this.ctx.sampleRate * 0.22; // 220ms whoosh
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.setValueAtTime(2.5, now);
+      filter.frequency.setValueAtTime(400, now);
+      filter.frequency.exponentialRampToValueAtTime(3200, now + 0.05);
+      filter.frequency.exponentialRampToValueAtTime(150, now + 0.22);
+      
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.38, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      
+      noise.start(now);
+    } catch (e) {
+      this.playSimpleSFX(1200, 300, 0.2, 'sine', 0.3);
+    }
   }
 }
 

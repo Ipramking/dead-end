@@ -147,6 +147,20 @@ class TouchControls {
         updateControls();
       }
     );
+
+    // Dash button (bottom-right cluster, no overlap with jump) if level >= 60
+    const levelNum = game.save.get().currentLevel;
+    if (levelNum >= 60) {
+      createButton(
+        width - 200,
+        height - 70,
+        'DASH',
+        () => {
+          game.activeControls?.setTouch({ dash: true });
+        },
+        () => {}
+      );
+    }
   }
 }
 
