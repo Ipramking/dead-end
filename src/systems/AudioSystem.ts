@@ -19,6 +19,7 @@ class AudioSystem {
   private currentLevel = 1;
   private currentDifficulty = 1;
   private currentSpecial: string | null = null;
+  private currentSignature = '';
 
   constructor() {
     this.setupListeners();
@@ -66,10 +67,12 @@ class AudioSystem {
       const world = (payload.world as number) || 1;
       const difficulty = (payload.difficulty as number) || 1;
       const special = payload.special as string;
+      const signature = payload.signature as string;
       this.currentLevel = level;
       this.currentWorld = world;
       this.currentDifficulty = difficulty;
       this.currentSpecial = special || null;
+      this.currentSignature = signature || '';
       this.stopQuestionHum(); // Clean up hum if returning from menu/checkpoint
     });
 
@@ -104,6 +107,10 @@ class AudioSystem {
     bus.on('trap:sting' as any, (payload: any) => {
       this.playTrapSting(payload?.type);
     });
+    bus.on('victory', () => {
+      this.currentSignature = 'victory';
+      this.playVictoryChime();
+    });
 
     // Listen to UI clicks via custom buttons pointerup if possible, or we can listen to click events.
     window.addEventListener('pointerup', (e) => {
@@ -121,19 +128,25 @@ class AudioSystem {
       const game = getGame();
       const settings = game.save.get().settings;
       const now = this.ctx.currentTime;
-      this.masterGain.gain.setValueAtTime(settings.masterVolume, now);
-      this.musicGain.gain.setValueAtTime(settings.musicVolume, now);
-      this.sfxGain.gain.setValueAtTime(settings.sfxVolume * 0.8, now); // scale sfx slightly
+      this.masterGain.gain.linearRampToValueAtTime(settings.masterVolume, now + 0.1);
+      this.musicGain.gain.linearRampToValueAtTime(settings.musicVolume, now + 0.4); // 400ms crossfade
+      this.sfxGain.gain.linearRampToValueAtTime(settings.sfxVolume * 0.8, now + 0.15);
       const dialogueVol = settings.dialogueVolume ?? 1;
-      this.dialogueGain.gain.setValueAtTime(dialogueVol, now);
+      this.dialogueGain.gain.linearRampToValueAtTime(dialogueVol, now + 0.15);
     } catch (e) {
       console.warn('[AudioSystem] Failed to read save settings:', e);
     }
   }
 
-  private getPhase(): 'menu' | 'early' | 'mid' | 'late' | 'gauntlet' | 'peaceful' {
+  private getPhase(): 'menu' | 'early' | 'mid' | 'late' | 'gauntlet' | 'peaceful' | 'victory' {
+    if (this.currentSignature === 'victory') {
+      return 'victory';
+    }
     const sceneName = getGame()?.activeScene?.scene?.key;
-    if (!sceneName || sceneName === 'Menu' || sceneName === 'Victory') {
+    if (sceneName === 'Victory') {
+      return 'victory';
+    }
+    if (!sceneName || sceneName === 'Menu') {
       return 'menu';
     }
     if (this.currentSpecial === 'peaceful' || this.currentLevel === 250) {
@@ -153,7 +166,7 @@ class AudioSystem {
 
   private getBpm(): number {
     const phase = this.getPhase();
-    if (phase === 'peaceful') return 80;
+    if (phase === 'peaceful' || phase === 'victory') return 72; // slow, beautiful tempo
     if (phase === 'menu') return 95;
 
     let baseBpm = 110;
@@ -288,6 +301,26 @@ class AudioSystem {
         this.playMusicNote(root * 1.5, time, 1.2, 'sine', padVolume * 0.65); // fifth
         this.playMusicNote(root * 1.25, time, 1.2, 'sine', padVolume * 0.5); // major third
       }
+      return;
+    }
+
+    if (phase === 'victory') {
+      // Serene C major / F major / G major congratulations sequence
+      const chordIndex = Math.floor(step / 4);
+      const chordRoots = [261.63, 349.23, 392.00, 261.63]; // C4, F4, G4, C4
+      const root = chordRoots[chordIndex];
+
+      if (step % 4 === 0) {
+        this.playMusicNote(root, time, 1.4, 'sine', padVolume);
+        this.playMusicNote(root * 1.25, time, 1.4, 'sine', padVolume * 0.65); // third
+        this.playMusicNote(root * 1.5, time, 1.4, 'sine', padVolume * 0.55); // fifth
+        this.playMusicNote(root * 2.0, time, 1.4, 'sine', padVolume * 0.45); // octave
+      }
+      return;
+    }
+
+    if (this.currentSignature === 'fake-death') {
+      // Deliberate atmospheric tension silence - synthesizer loops go silent!
       return;
     }
 
@@ -666,6 +699,17 @@ class AudioSystem {
     this.playSimpleSFX(150, 40, 0.25, 'sawtooth', 0.45);
     this.playSFXNoteAtTime(110, now, 0.3, 'square', 0.25);
     this.playSFXNoteAtTime(165, now, 0.3, 'square', 0.2); // tritone chord
+  }
+
+  private playVictoryChime() {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    // Triumphant C major arpeggio chime sweep
+    const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]; // C4, E4, G4, C5, E5, G5, C6
+    notes.forEach((freq, i) => {
+      this.playSFXNoteAtTime(freq, now + i * 0.08, 0.4, 'sine', 0.18);
+      this.playSFXNoteAtTime(freq * 1.5, now + i * 0.08, 0.35, 'triangle', 0.08);
+    });
   }
 }
 
