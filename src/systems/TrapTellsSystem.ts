@@ -11,6 +11,22 @@ class TrapTellsSystem {
     });
   }
 
+  private getPoolEmitter(scene: Phaser.Scene): Phaser.GameObjects.Particles.ParticleEmitter {
+    let emitter = (scene as any)._trapTellsEmitter;
+    if (!emitter) {
+      emitter = scene.add.particles(0, 0, 'spark-mote', {
+        emitting: false
+      });
+      emitter.setDepth(5);
+      (scene as any)._trapTellsEmitter = emitter;
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+        emitter?.destroy();
+        delete (scene as any)._trapTellsEmitter;
+      });
+    }
+    return emitter;
+  }
+
   private initTells() {
     const game = getGame();
     const scene = game.activeScene;
@@ -19,42 +35,8 @@ class TrapTellsSystem {
     const level = (scene as any).level;
     if (!level) return;
 
-    // Apply Camera shaft tweaks
-    const cam = scene.cameras.main;
-    const isVerticalShaft = level.rows > level.cols * 1.5;
-    if (isVerticalShaft) {
-      // Shorter vertical deadzone and faster vertical tracking for shaft responsiveness
-      cam.setDeadzone(160, 48);
-      const playerView = (scene as any).player?.view;
-      if (playerView) {
-        cam.startFollow(playerView, true, 0.12, 0.28);
-      }
-    } else {
-      cam.setDeadzone(160, 120);
-      const playerView = (scene as any).player?.view;
-      if (playerView) {
-        cam.startFollow(playerView, true, 0.12, 0.12);
-      }
-    }
-
-    // Bind gravity flip camera rotation spin (unless reducedMotion is on).
-    // Removed on SHUTDOWN below so it doesn't leak / fire on a dead scene's
-    // camera the next time gravity flips.
-    const onGravityFlip = () => {
-      const settings = getGame().save.get().settings;
-      if (!settings.reducedMotion) {
-        cam.setRotation(0);
-        scene.tweens.add({
-          targets: cam,
-          rotation: Math.PI * 2,
-          duration: 400,
-          ease: 'Cubic.easeOut',
-          onComplete: () => cam.setRotation(0)
-        });
-      }
-    };
-    const unsubGravity = bus.on('gravity:flip', onGravityFlip);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubGravity);
+    // Camera follow/deadzone and rotation tweaks are now handled centrally in CameraSystem.ts
+    // to consolidate camera logic in one place.
 
     // ── Patch Hazards ──
     for (const h of level.hazards ?? []) {
@@ -454,15 +436,15 @@ class TrapTellsSystem {
               // Spawn single crumble particle falling down
               const px = d.x + Math.random() * d.w;
               const py = d.y + d.h;
-              const crumb = scene.add.particles(px, py, 'spark-mote', {
+              const emitter = this.getPoolEmitter(scene);
+              emitter.setConfig({
                 speedY: { min: 20, max: 50 },
+                speedX: 0,
                 scale: { start: 0.18, end: 0.05 },
                 lifespan: { min: 200, max: 400 },
-                quantity: 1,
-                emitting: false
+                gravityY: 0
               });
-              crumb.setDepth(5);
-              crumb.explode(1);
+              emitter.explode(1, px, py);
             }
           } else {
             d.offsetX = 0;
@@ -474,16 +456,14 @@ class TrapTellsSystem {
             bus.emit('trap:sting', { type: 'pop-out' });
             
             // Shrapnel burst
-            const burst = scene.add.particles(d.x + d.w / 2, d.y + d.h / 2, 'spark-mote', {
+            const emitter = this.getPoolEmitter(scene);
+            emitter.setConfig({
               speed: { min: 40, max: 120 },
               scale: { start: 0.32, end: 0.06 },
               lifespan: { min: 400, max: 800 },
-              gravityY: 150,
-              quantity: 18,
-              emitting: false
+              gravityY: 150
             });
-            burst.setDepth(5);
-            burst.explode(18);
+            emitter.explode(18, d.x + d.w / 2, d.y + d.h / 2);
           } else if (!d.broken) {
             d.wasBroken = false;
           }

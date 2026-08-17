@@ -4,6 +4,7 @@ import { getGame } from '../core/GameManager';
 import { makeButton, veil } from '../ui/uiKit';
 import { VIEW } from '../core/constants';
 import { bus } from '../core/bus';
+import '../core/types-extension';
 
 export class SettingsScene extends Phaser.Scene {
   private returnTo = 'Menu';
@@ -81,6 +82,7 @@ export class SettingsScene extends Phaser.Scene {
       'MASTER VOLUME',
       'MUSIC VOLUME',
       'SFX VOLUME',
+      'DIALOGUE VOLUME',
       'SCREEN SHAKE',
       'REDUCED MOTION',
       'HAPTICS',
@@ -161,8 +163,8 @@ export class SettingsScene extends Phaser.Scene {
     // BACK button at the bottom (outside the scrollable container)
     this.backBtnObj = makeButton(this, width / 2, 485, 'BACK', () => this.goBack());
     this.backBtnObj.container.on('pointerover', () => {
-      this.selectedIndex = 8;
-      this.highlightIndex(8);
+      this.selectedIndex = 9;
+      this.highlightIndex(9);
     });
 
     this.refreshRowTexts();
@@ -192,23 +194,23 @@ export class SettingsScene extends Phaser.Scene {
     // Keyboard controls
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-        this.selectedIndex = (this.selectedIndex - 1 + 9) % 9;
+        this.selectedIndex = (this.selectedIndex - 1 + 10) % 10;
         this.highlightIndex(this.selectedIndex);
         this.scrollToRow(this.selectedIndex);
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-        this.selectedIndex = (this.selectedIndex + 1) % 9;
+        this.selectedIndex = (this.selectedIndex + 1) % 10;
         this.highlightIndex(this.selectedIndex);
         this.scrollToRow(this.selectedIndex);
       } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        if (this.selectedIndex < 8) {
+        if (this.selectedIndex < 9) {
           this.adjustSetting(this.selectedIndex, -1);
         }
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        if (this.selectedIndex < 8) {
+        if (this.selectedIndex < 9) {
           this.adjustSetting(this.selectedIndex, 1);
         }
       } else if (e.key === 'Enter' || e.key === ' ') {
-        if (this.selectedIndex === 8) {
+        if (this.selectedIndex === 9) {
           this.goBack();
         } else {
           this.adjustSetting(this.selectedIndex, 1);
@@ -226,7 +228,7 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private scrollToRow(idx: number) {
-    if (idx >= 8) return; // BACK button is static
+    if (idx >= 9) return; // BACK button is static
 
     const rowY = this.startY + idx * this.gap;
     const relY = rowY - this.scrollOffset;
@@ -267,7 +269,7 @@ export class SettingsScene extends Phaser.Scene {
     // Draw active row highlight background bar
     if (this.highlightBar) {
       this.highlightBar.clear();
-      if (idx < 8) {
+      if (idx < 9) {
         const rowY = this.startY + idx * this.gap;
         
         // Dynamic colorblind tinting on selection bar outline
@@ -284,7 +286,7 @@ export class SettingsScene extends Phaser.Scene {
     // BACK button
     if (this.backBtnObj) {
       this.backBtnObj.setEnabled(true);
-      if (idx === 8) {
+      if (idx === 9) {
         this.backBtnObj.container.emit('pointerover');
       } else {
         this.backBtnObj.container.emit('pointerout');
@@ -302,17 +304,19 @@ export class SettingsScene extends Phaser.Scene {
     } else if (index === 2) {
       settings.sfxVolume = Phaser.Math.Clamp(settings.sfxVolume + dir * 0.1, 0, 1);
     } else if (index === 3) {
-      settings.screenShake = !settings.screenShake;
+      settings.dialogueVolume = Phaser.Math.Clamp((settings.dialogueVolume ?? 1) + dir * 0.1, 0, 1);
     } else if (index === 4) {
-      settings.reducedMotion = !settings.reducedMotion;
+      settings.screenShake = !settings.screenShake;
     } else if (index === 5) {
-      settings.haptics = !settings.haptics;
+      settings.reducedMotion = !settings.reducedMotion;
     } else if (index === 6) {
+      settings.haptics = !settings.haptics;
+    } else if (index === 7) {
       const modes = ['none', 'protanopia', 'deuteranopia', 'tritanopia'] as const;
       let mIdx = modes.indexOf(settings.colorblind);
       mIdx = (mIdx + dir + modes.length) % modes.length;
       settings.colorblind = modes[mIdx];
-    } else if (index === 7) {
+    } else if (index === 8) {
       settings.textScale = Phaser.Math.Clamp(settings.textScale + dir * 0.1, 0.8, 1.6);
     }
 
@@ -334,11 +338,12 @@ export class SettingsScene extends Phaser.Scene {
       if (i === 0) valStr = Math.round(this.settings.masterVolume * 100) + '%';
       else if (i === 1) valStr = Math.round(this.settings.musicVolume * 100) + '%';
       else if (i === 2) valStr = Math.round(this.settings.sfxVolume * 100) + '%';
-      else if (i === 3) valStr = this.settings.screenShake ? 'ON' : 'OFF';
-      else if (i === 4) valStr = this.settings.reducedMotion ? 'ON' : 'OFF';
-      else if (i === 5) valStr = this.settings.haptics ? 'ON' : 'OFF';
-      else if (i === 6) valStr = this.settings.colorblind.toUpperCase();
-      else if (i === 7) valStr = this.settings.textScale.toFixed(1) + 'x';
+      else if (i === 3) valStr = Math.round((this.settings.dialogueVolume ?? 1) * 100) + '%';
+      else if (i === 4) valStr = this.settings.screenShake ? 'ON' : 'OFF';
+      else if (i === 5) valStr = this.settings.reducedMotion ? 'ON' : 'OFF';
+      else if (i === 6) valStr = this.settings.haptics ? 'ON' : 'OFF';
+      else if (i === 7) valStr = this.settings.colorblind.toUpperCase();
+      else if (i === 8) valStr = this.settings.textScale.toFixed(1) + 'x';
 
       row.valText.setText(valStr);
     });

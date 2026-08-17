@@ -7,6 +7,13 @@ export default defineConfig({
   build: {
     target: 'es2021',
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          phaser: ['phaser']
+        }
+      }
+    }
   },
   assetsInclude: ['**/*.baby'],
 });
