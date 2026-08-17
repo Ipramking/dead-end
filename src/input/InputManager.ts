@@ -39,8 +39,10 @@ function padMoveX(): number {
 export class InputManager {
   private jumpLatched = false;
   private pauseLatched = false;
+  private dashLatched = false;
   private prevJumpDown = false;
   private prevPauseDown = false;
+  private prevDashDown = false;
 
   // Virtual state from on-screen touch controls (spec §36).
   private touchLeft = false;
@@ -59,6 +61,20 @@ export class InputManager {
     const pauseDown = keyDown('Escape') || padButton(9); // gamepad Start
     if (pauseDown && !this.prevPauseDown) this.pauseLatched = true;
     this.prevPauseDown = pauseDown;
+
+    // Dash: Shift on keyboard, X / bumper on a gamepad.
+    const dashDown = keyDown('ShiftLeft') || keyDown('ShiftRight') || padButton(2) || padButton(5);
+    if (dashDown && !this.prevDashDown) this.dashLatched = true;
+    this.prevDashDown = dashDown;
+  }
+
+  /** True once per physical dash press. */
+  consumeDashPress(): boolean {
+    if (this.dashLatched) {
+      this.dashLatched = false;
+      return true;
+    }
+    return false;
   }
 
   private rawJumpDown(): boolean {
@@ -106,12 +122,13 @@ export class InputManager {
   }
 
   // ── touch hooks (used by the on-screen controls) ──────────
-  setTouch(state: { left?: boolean; right?: boolean; jump?: boolean }): void {
+  setTouch(state: { left?: boolean; right?: boolean; jump?: boolean; dash?: boolean }): void {
     if (state.left !== undefined) this.touchLeft = state.left;
     if (state.right !== undefined) this.touchRight = state.right;
     if (state.jump !== undefined) {
       if (state.jump && !this.touchJumpHeld) this.jumpLatched = true;
       this.touchJumpHeld = state.jump;
     }
+    if (state.dash) this.dashLatched = true; // an on-screen dash button can pulse this
   }
 }
