@@ -253,10 +253,13 @@ export function buildLevel(n: number): LevelData {
   // Hazard/dynamic beats land on a mid-path floored tile; portal/checkpoint
   // beats are forced in their blocks above. Wall levels get a curated gauntlet
   // (a trap combination) with a mercy checkpoint just before it.
+  let fakeDeathTile: [number, number] | null = null;
   if (!peaceful) {
     const tile = signatureTile(b, pathList, spawnX, spawnY, portalX, portalY);
     const hazardBeats = ['floor-vanishes', 'hidden-ambush', 'behind-you', 'punish-waiting', 'punish-rushing', 'floor-bites'];
-    if (beat === 'the-gauntlet' && tile) {
+    if (beat === 'fake-death' && tile) {
+      fakeDeathTile = tile; // recorded onto data below — pure theatre, no geometry
+    } else if (beat === 'the-gauntlet' && tile) {
       const [gx, gy] = tile;
       placeCombo(b, plan, gx, gy, rng);
       // Mercy: a checkpoint a few tiles before the gauntlet so the wall is fair.
@@ -277,7 +280,7 @@ export function buildLevel(n: number): LevelData {
         case 'punish-rushing': b.spike(sx, sy, { trigger: 'speed' }); break;
         case 'floor-bites': b.hazard({ kind: 'zone', x: sx, y: sy, w: 1, h: 1, trigger: 'idle', triggerIdle: 1.1 }); break;
       }
-    } else if ((hazardBeats.includes(beat!) || beat === 'the-gauntlet') && !tile && plan.mechanics.fakePortal) {
+    } else if ((hazardBeats.includes(beat!) || beat === 'the-gauntlet' || beat === 'fake-death') && !tile && plan.mechanics.fakePortal) {
       // No usable tile — fall back to a decoy exit (needs no floored tile).
       for (const [fx, fy] of pathList) {
         if ((fx - spawnX) ** 2 + (fy - spawnY) ** 2 > 64 && !isEnd(fx, fy)) { b.fakePortal(fx, fy); beat = 'the-exit-lies'; break; }
@@ -304,6 +307,7 @@ export function buildLevel(n: number): LevelData {
     if (targets.length) data.portalMoves = targets;
   }
 
+  if (fakeDeathTile) data.fakeDeath = { x: fakeDeathTile[0], y: fakeDeathTile[1] };
   data.signature = beat;
   return data;
 }
@@ -319,6 +323,7 @@ function beatsFor(level: number): string[] {
   if (level >= 48) list.push('punish-waiting', 'punish-rushing');
   if (level >= 57) list.push('fake-save');         // the checkpoint lies
   if (level >= 60) list.push('floor-bites');       // the floor kills if you loiter
+  if (level >= 66) list.push('fake-death');        // the game pretends to kill you
   if (level >= 70) list.push('the-exit-runs');     // the portal flees
   if (list.length === 0) list.push('the-exit-lies'); // earliest composed levels
   return list;

@@ -43,6 +43,9 @@ export interface LevelData {
    *  next position here (all must be reachable path tiles); after the last it
    *  settles and is catchable. Undefined = a normal fixed portal (§7). */
   portalMoves?: Array<{ x: number; y: number }>;
+  /** A tile that FAKES a death once — dark screen + death sting, then you're
+   *  fine and play continues (design §22). Purely theatrical: never damages. */
+  fakeDeath?: { x: number; y: number };
   /** Mid-level checkpoints — touching one moves your respawn point (§4). */
   checkpoints?: Array<{ x: number; y: number }>;
   /** Decoy checkpoints that look real but never save you (§7). */
@@ -92,5 +95,17 @@ export interface GameSettings {
   textScale: number; // 1 = default UI text size
 }
 
-/** How the player last died — drives death message/animation variety (§30). */
-export type DeathCause = 'spike' | 'void' | 'crush' | 'unknown';
+/** How the player last died — drives death message + per-cause animation,
+ *  particles, camera and sound (design §21). The FX layer keys off this. */
+export type DeathCause =
+  | 'spike'      // impaled
+  | 'blade'      // sliced by a spinner
+  | 'crush'      // crushed by a slamming block / wall
+  | 'laser'      // burned by a beam
+  | 'projectile' // hit by a turret shot
+  | 'zone'       // killed by an invisible danger zone
+  | 'void'       // fell off the bottom of the world
+  | 'trapdoor'   // the floor dropped out and you fell
+  | 'gravity'    // flung off the top when gravity was inverted
+  | 'teleport'   // a teleport dropped you somewhere fatal
+  | 'unknown';   // a scripted consequence (question / dialogue)

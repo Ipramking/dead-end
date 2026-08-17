@@ -103,6 +103,24 @@ describe('skittish exit — the relocating door', () => {
   });
 });
 
+describe('death causes + fake death', () => {
+  it('falling off the bottom is void; off the top is a gravity death', () => {
+    const lvl = new Level({ id: 1, name: 't', world: 1, grid: ['P...E', '#####'] });
+    const belowFloor = new PhysicsBody(2 * TILE, lvl.voidY + TILE, 22, 30);
+    expect(lvl.hazardHit(belowFloor)).toBe('void');
+    const offTop = new PhysicsBody(2 * TILE, -TILE * 5, 22, 30);
+    expect(lvl.hazardHit(offTop)).toBe('gravity');
+  });
+
+  it('detects the one-shot fake-death tile', () => {
+    const lvl = new Level({ id: 1, name: 't', world: 1, grid: ['P....E', '######'], fakeDeath: { x: 3, y: 0 } });
+    const onIt = new PhysicsBody(3 * TILE + TILE / 2 - 11, 0 * TILE + TILE / 2 - 15, 22, 30);
+    expect(lvl.fakeDeathAt(onIt)).toBe(true);
+    const away = new PhysicsBody(0, 0, 10, 10);
+    expect(lvl.fakeDeathAt(away)).toBe(false);
+  });
+});
+
 describe('checkpoints — mid-level respawn (and decoys)', () => {
   it('activating a checkpoint moves the respawn point', () => {
     const data: LevelData = {
@@ -139,7 +157,7 @@ describe('projectiles — shooters spawn shots that can kill', () => {
     let hit = false;
     for (let i = 0; i < 120 && !hit; i++) {
       lvl.updateHazards(1 / 120, body);
-      if (lvl.hazardHit(body) === 'crush') hit = true;
+      if (lvl.hazardHit(body) === 'projectile') hit = true;
     }
     expect(hit).toBe(true);
   });

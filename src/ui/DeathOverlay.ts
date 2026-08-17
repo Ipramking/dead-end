@@ -15,15 +15,27 @@ const FIRST = ['THAT WAS UNFORTUNATE.'];
 const EARLY = ['YOU DIED.', 'NOPE.', 'DEAD.', 'THAT WAS UNFORTUNATE.'];
 const MANY = ["YOU REALLY THOUGHT THAT WOULD WORK?", 'I WARNED YOU.', 'STILL HERE, THEN.'];
 
+// Cause-specific flavour so a laser death doesn't read like a fall (§21).
+const CAUSE_LINES: Partial<Record<DeathCause, string[]>> = {
+  void: ['DOWN YOU GO.', 'INTO THE DARK.'],
+  trapdoor: ['THE FLOOR LIED.', 'IT OPENED UNDER YOU.'],
+  gravity: ['UP WAS A MISTAKE.', 'WRONG WAY DOWN.'],
+  crush: ['FLAT.', 'SQUISH.'],
+  blade: ['SLICED.', 'NEATLY DONE.'],
+  laser: ['WELL DONE.', 'MEDIUM RARE.'],
+  projectile: ['CAUGHT ONE.', 'INCOMING.'],
+  zone: ['NOTHING WAS THERE. SOMETHING WAS.', 'THE EMPTY SPACE BIT.'],
+};
+
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
 function messageFor(deaths: number, cause: DeathCause): string {
-  if (cause === 'void') return deaths <= 1 ? 'DOWN YOU GO.' : 'INTO THE DARK. AGAIN.';
-  if (deaths <= 1) return pick(FIRST);
-  if (deaths >= 8) return pick(MANY);
-  return pick(EARLY);
+  if (deaths >= 8) return pick(MANY);          // escalation trumps flavour
+  const lines = CAUSE_LINES[cause];
+  if (lines) return pick(lines);               // cause-specific taunt
+  return deaths <= 1 ? pick(FIRST) : pick(EARLY);
 }
 
 export interface DeathOptions {

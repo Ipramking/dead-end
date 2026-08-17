@@ -58,6 +58,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private fakesTouched = new Set<number>();
   private cpActivated = new Set<number>();
   private fakeCpTouched = new Set<number>();
+  private fakeDeathDone = false; // the one-shot "the game pretends to kill you" beat
 
   // Reversed-controls consequence state (temporary + telegraphed).
   private reverseIndicator?: Phaser.GameObjects.Text;
@@ -85,6 +86,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.fakesTouched.clear();
     this.cpActivated.clear();
     this.fakeCpTouched.clear();
+    this.fakeDeathDone = false;
     this.reverseIndicator = undefined;
     this.reverseTimer = undefined;
 
@@ -252,6 +254,16 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     if (fcp >= 0 && !this.fakeCpTouched.has(fcp)) {
       this.fakeCpTouched.add(fcp);
       getGame().speak("That won't save you.");
+    }
+
+    // Fake death (§22): the screen blacks out with a death sting… then you're
+    // fine and play continues. Pure theatre — no damage, fires once.
+    if (!this.fakeDeathDone && this.level.fakeDeathAt(this.player.body)) {
+      this.fakeDeathDone = true;
+      bus.emit('death:fake', { x: this.player.x, y: this.player.y });
+      const cam = this.cameras.main;
+      cam.fadeOut(150, 0, 0, 0);
+      this.time.delayedCall(260, () => cam.fadeIn(240, 0, 0, 0));
     }
   }
 

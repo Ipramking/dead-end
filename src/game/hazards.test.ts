@@ -117,6 +117,15 @@ describe('deceptive hazards (design §5) — same look, different rules', () => 
     expect(h.isLethalNow()).toBe(true);
   });
 
+  it('each hazard kind reports its own death cause (§21)', () => {
+    expect(new Hazard({ kind: 'spike', x: 0, y: 0 }).cause()).toBe('spike');
+    expect(new Hazard({ kind: 'blade', x: 0, y: 0 }).cause()).toBe('blade');
+    expect(new Hazard({ kind: 'crusher', x: 0, y: 0 }).cause()).toBe('crush');
+    expect(new Hazard({ kind: 'laser', x: 0, y: 0 }).cause()).toBe('laser');
+    expect(new Hazard({ kind: 'zone', x: 0, y: 0 }).cause()).toBe('zone');
+    expect(new Hazard({ kind: 'shooter', x: 0, y: 0 }).cause()).toBe('projectile');
+  });
+
   it('a land-triggered spike springs the frame the player touches down', () => {
     const h = new Hazard({ kind: 'spike', x: 5, y: 10, w: 1, h: 1, trigger: 'land' });
     const b = overlapping();
