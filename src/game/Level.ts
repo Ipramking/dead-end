@@ -249,7 +249,16 @@ export class Level implements SolidGrid {
   /** The death cause if the body is killed right now, else null. Checks the
    *  void (top/bottom) then every hazard's live lethality (§3, §5). */
   hazardHit(body: PhysicsBody): DeathCause | null {
-    if (body.top > this.voidY || body.bottom < -TILE * 3) return 'void';
+    if (body.bottom < -TILE * 3) return 'gravity'; // flung off the TOP (inverted gravity)
+    if (body.top > this.voidY) {
+      // Off the bottom: a sprung trapdoor if a fallen falling-platform is above
+      // this column, otherwise an ordinary void fall.
+      for (const d of this.dynamics) {
+        if (d.type === 'falling' && !d.isSolidNow() &&
+            body.centerX > d.left - TILE && body.centerX < d.right + TILE) return 'trapdoor';
+      }
+      return 'void';
+    }
     for (const h of this.hazards) {
       if (h.hits(body)) return h.cause();
     }
@@ -257,10 +266,16 @@ export class Level implements SolidGrid {
     const r = 6;
     for (const p of this.projectiles) {
       if (body.right > p.x - r && body.left < p.x + r && body.bottom > p.y - r && body.top < p.y + r) {
-        return 'crush';
+        return 'projectile';
       }
     }
     return null;
+  }
+
+  /** True if the body is on the level's one-shot fake-death tile (§22). The
+   *  caller triggers the theatrics and clears it — it never damages. */
+  fakeDeathAt(body: PhysicsBody): boolean {
+    return !!this.data.fakeDeath && this.touchingTile(body, this.data.fakeDeath);
   }
 
   reachedPortal(body: PhysicsBody): boolean {

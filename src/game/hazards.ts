@@ -292,7 +292,14 @@ export class Hazard {
   }
 
   cause(): DeathCause {
-    return this.kind === 'blade' || this.kind === 'crusher' ? 'crush' : 'spike';
+    switch (this.kind) {
+      case 'blade': return 'blade';
+      case 'crusher': return 'crush';
+      case 'laser': return 'laser';
+      case 'zone': return 'zone';
+      case 'shooter': return 'projectile'; // (the emitter is safe; its shots kill)
+      default: return 'spike';
+    }
   }
 
   // ── rendering ─────────────────────────────────────────────
