@@ -40,6 +40,7 @@ export function freshSave(): SaveData {
     attempts: 0,
     memory: {},
     behaviour: { jumps: 0, idleMs: 0, moveMs: 0, levelsCompleted: 0, totalLevelMs: 0 },
+    stats: { totalPlayMs: 0, sessions: 0, lastPlayedAt: 0, fastestMs: {}, yes: 0, no: 0 },
     settings: defaultSettings(),
   };
 }
@@ -58,6 +59,7 @@ function migrate(raw: unknown): SaveData {
     settings: { ...base.settings, ...(old.settings ?? {}) },
     memory: { ...(old.memory ?? {}) },
     behaviour: { ...base.behaviour, ...(old.behaviour ?? {}) },
+    stats: { ...base.stats, ...(old.stats ?? {}), fastestMs: { ...(old.stats?.fastestMs ?? {}) } },
     version: SAVE_VERSION,
   };
   return merged;

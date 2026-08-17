@@ -176,6 +176,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     bus.emit('question:open', { id: q.id });
     this.questionOverlay.show(q, (choice) => {
       bus.emit('question:answer', { id: q.id, choice });
+      getGame().recordAnswer(q.options[choice] ?? ''); // notice YES/NO habits (§17)
       if (q.effects && q.effects.length) {
         // Pool question — the engine applies the effect + speaks the line.
         applyEffect(q.effects[choice] ?? 'none', this);

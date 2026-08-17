@@ -13,6 +13,7 @@ import type { HealthSystem } from '../systems/HealthSystem';
 import type { MemorySystem } from '../systems/MemorySystem';
 import type { BehaviourSystem } from '../systems/BehaviourSystem';
 import type { GameplayHooks } from './GameplayHooks';
+import type { StatsData } from '../core/types';
 import type { EffectToken } from '../content/effects';
 import { applyEffect } from '../content/effects';
 import { pickQuestion } from '../content/questionPool';
@@ -28,6 +29,10 @@ export interface HostContext {
   currentLevel: () => number;
   /** Whether this is the player's very first run. */
   isFirstRun: () => boolean;
+  /** Whether the player returned after a long gap (spec §17, §20). */
+  returnedAfterBreak: () => boolean;
+  /** Persistent cross-session statistics the brain references (spec §17). */
+  stats: () => StatsData;
   /** Queue a question for the UI (spec §7). Pool questions pass effects/says. */
   enqueueQuestion: (
     id: string,
@@ -68,6 +73,16 @@ export function buildHostFunctions(
     // ── level-scoped death count helper ────────────────────
     deaths_here: () => Number(ctx.memory.get(`deaths@${ctx.currentLevel()}`, 0)),
     deaths_total: () => Number(ctx.memory.get('deaths', 0)),
+
+    // ── cross-session memory the game references (spec §17, §20) ──
+    returned_after_break: () => ctx.returnedAfterBreak(),
+    play_minutes: () => Math.floor(ctx.stats().totalPlayMs / 60000),
+    fastest_here: () => {
+      const f = ctx.stats().fastestMs[ctx.currentLevel()];
+      return f ? Math.round(f / 1000) : 0; // seconds, or 0 if never beaten
+    },
+    mostly_yes: () => ctx.stats().yes > ctx.stats().no + 2,
+    mostly_no: () => ctx.stats().no > ctx.stats().yes + 2,
 
     // ── health ─────────────────────────────────────────────
     heal: (n) => {

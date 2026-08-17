@@ -21,10 +21,14 @@ spell on_level_start() {
         say("...oh. You're still here.")
       }
       otherwise {
-        ~ Afterwards, only an occasional greeting.
+        ~ Afterwards, only an occasional greeting — and it remembers if
+        ~ you've bled here before.
         when speaking() {
           when deaths_here() == 0 {
             say("Let's see how you do.")
+          }
+          otherwise {
+            say("You've died here before.")
           }
         }
       }
@@ -49,7 +53,18 @@ spell on_out_of_hearts() {
 spell maybe_speak() {
   when awake() {
     when chance(intensity()) {
-      say_random()
+      ~ Sometimes it calls out a habit it's noticed, else a pooled mutter.
+      when mostly_yes() {
+        when chance(25) { say("You say yes to everything.") }
+        otherwise { say_random() }
+      }
+      otherwise when mostly_no() {
+        when chance(25) { say("Always suspicious.") }
+        otherwise { say_random() }
+      }
+      otherwise {
+        say_random()
+      }
     }
   }
 }

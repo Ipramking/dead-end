@@ -47,11 +47,23 @@ export class GameManager {
   readonly wasFirstRun: boolean;
   /** How many times the game was finished before this boot (NG+ memory). */
   readonly completions: number;
+  /** True if the player is returning after a long gap (spec §17, §20). */
+  readonly returnedAfterBreak: boolean;
+
+  private levelStartMs = 0;      // when the current attempt began (for fastest-time)
+  private welcomedThisSession = false;
 
   constructor() {
     this.save = new SaveSystem();
     this.wasFirstRun = !this.save.get().firstRunDone;
     this.completions = this.save.getCompletions();
+
+    // Session bookkeeping: a >6h gap since last play = "welcome back".
+    const stats = this.save.get().stats;
+    const now = Date.now();
+    this.returnedAfterBreak = stats.lastPlayedAt > 0 && now - stats.lastPlayedAt > 6 * 3600_000;
+    this.save.mutate((d) => { d.stats.sessions += 1; d.stats.lastPlayedAt = now; });
+
     this.memory = new MemorySystem(this.save);
     this.health = new HealthSystem(this.save);
     this.behaviour = new BehaviourSystem(this.save);
@@ -72,6 +84,8 @@ export class GameManager {
       say: (text) => this.say(text),
       currentLevel: () => this.save.get().currentLevel,
       isFirstRun: () => this.wasFirstRun,
+      returnedAfterBreak: () => this.returnedAfterBreak,
+      stats: () => this.save.get().stats,
       enqueueQuestion: (id, text, options, effects, says) =>
         this.questions.enqueue(id, text, options, effects, says),
       gameplay: () => this.gameplay,
@@ -131,7 +145,21 @@ export class GameManager {
     this.save.update({ currentLevel: level });
     this.health.enterLevel(level);
     this.memory.increment('attempts');
+    this.levelStartMs = Date.now();
+    // Returning after a break gets one quiet acknowledgement per session,
+    // before the awareness gate — the game noticing you came back (§20).
+    if (this.returnedAfterBreak && !this.welcomedThisSession) {
+      this.welcomedThisSession = true;
+      this.say('Welcome back.');
+    }
     this.events.fire('on_level_start');
+  }
+
+  /** Record a YES/NO answer so the game can notice habits (spec §17, §20). */
+  recordAnswer(optionText: string): void {
+    const t = optionText.trim().toUpperCase();
+    if (t === 'YES') this.save.mutate((d) => { d.stats.yes += 1; });
+    else if (t === 'NO') this.save.mutate((d) => { d.stats.no += 1; });
   }
 
   /** Called by GameScene when the player dies. */
@@ -146,8 +174,19 @@ export class GameManager {
 
   /** Called by GameScene when the portal is reached. */
   completeLevel(): void {
+    const level = this.save.get().currentLevel;
+    // Record play time + a new personal-best for this level.
+    if (this.levelStartMs > 0) {
+      const elapsed = Date.now() - this.levelStartMs;
+      this.save.mutate((d) => {
+        d.stats.totalPlayMs += elapsed;
+        const best = d.stats.fastestMs[level];
+        if (!best || elapsed < best) d.stats.fastestMs[level] = elapsed;
+      });
+      this.levelStartMs = 0;
+    }
     this.events.fire('on_level_complete');
-    const next = this.save.get().currentLevel + 1;
+    const next = level + 1;
     // Forward progress into a new level refills health (spec §8).
     this.save.update({ currentLevel: next, refillOnEnter: true });
   }
