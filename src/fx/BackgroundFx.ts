@@ -23,6 +23,7 @@ class BackgroundFx {
   private level = 1;
   private signature = '';
   private vignette: Phaser.GameObjects.Sprite | null = null;
+  private dashSpeedLinesTimer = 0;
 
   constructor() {
     bus.on('level:start', (data: any) => {
@@ -66,6 +67,10 @@ class BackgroundFx {
       if (scene) {
         this.playVictoryParticles(scene);
       }
+    });
+
+    bus.on('dash', () => {
+      this.dashSpeedLinesTimer = 160;
     });
   }
 
@@ -697,6 +702,32 @@ class BackgroundFx {
       const settings = getGame().save.get().settings;
       const scrollSpeed = settings.reducedMotion ? 0.08 : 0.45;
       this.scanlines.tilePositionY += scrollSpeed;
+    }
+
+    // Draw dash speed lines if active
+    if (this.dashSpeedLinesTimer > 0) {
+      this.dashSpeedLinesTimer -= _delta;
+      if (this.neonGfx) {
+        const settings = getGame().save.get().settings;
+        const numLines = settings.reducedMotion ? 3 : 8;
+        const player = (scene as any).player;
+        const dashDir = player ? (player.facing ?? 1) : 1;
+
+        this.neonGfx.lineStyle(1.5, 0x00d1ff, settings.reducedMotion ? 0.15 : 0.38);
+        for (let k = 0; k < numLines; k++) {
+          const seedY = (k * 73 + time * 0.4) % VIEW.height;
+          const seedX = (k * 127 + time * 2) % VIEW.width;
+          const len = 80 + Math.sin(k) * 45;
+
+          const sx = dashDir > 0 ? seedX : VIEW.width - seedX;
+          const rx = sx + cam.scrollX;
+          const ry = seedY + cam.scrollY;
+          this.neonGfx.beginPath();
+          this.neonGfx.moveTo(rx, ry);
+          this.neonGfx.lineTo(rx - len * dashDir, ry);
+          this.neonGfx.strokePath();
+        }
+      }
     }
 
     // Position player glow
