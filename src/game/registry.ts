@@ -13,6 +13,7 @@ import { LEVEL_03 } from './levels/level03';
 import { LEVEL_04 } from './levels/level04';
 import { LEVEL_05 } from './levels/level05';
 import { TUTORIALS } from './levels/tutorials';
+import { SET_PIECES } from './levels/setpieces';
 import { buildLevel, TOTAL_LEVELS } from './composer';
 
 export { TOTAL_LEVELS };
@@ -28,5 +29,7 @@ export const REGISTRY: LevelData[] = [
 export function dataFor(level: number): LevelData {
   const n = Math.min(Math.max(1, level), TOTAL_LEVELS);
   if (n <= REGISTRY.length) return REGISTRY[n - 1];
+  const setPiece = SET_PIECES[n];      // curated environmental-psychology overrides
+  if (setPiece) return setPiece();
   return buildLevel(n);
 }
