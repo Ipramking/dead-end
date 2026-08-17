@@ -158,6 +158,22 @@ class CameraSystem {
       });
     });
 
+    bus.on('victory', () => {
+      this.targetZoom = 1.05;
+      const scene = getGame().activeScene;
+      const settings = getGame().save.get().settings;
+      if (scene && !settings.reducedMotion) {
+        scene.tweens.add({
+          targets: this,
+          targetZoom: 1.02,
+          duration: 3500,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.inOut'
+        });
+      }
+    });
+
     // Make sure we unsubscribe from all bus listeners when the application is reloaded/destroyed if needed,
     // though the system is a global singleton, we keep it clean.
   }
