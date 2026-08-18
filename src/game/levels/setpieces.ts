@@ -51,6 +51,33 @@ export const SET_PIECES: Record<number, () => LevelData> = {
     b.portal(26, 16);                // the real exit, below
   }),
 
+  // 55 — "Trust Nobody": three identical-looking platforms bridge a pit. The
+  // middle one is a LIE (you fall through). The two ends are solid and just
+  // within a jump of each other — the intended route skips the bait entirely.
+  // (Antigravity renders all three identically; behaviour is the only tell.)
+  55: () => piece(55, 'Trust Nobody', 30, 17, 'identical-platforms', (b) => {
+    b.solidRect(0, 7, 15, 16);   // left ledge
+    b.spawn(2, 14);
+    b.dynamic({ type: 'mover', x: 10, y: 13, w: 2, h: 0.5, axis: 'x', range: 0, speed: 1 }); // solid
+    b.dynamic({ type: 'fake', x: 13, y: 13, w: 2, h: 0.5 });                                 // the lie
+    b.dynamic({ type: 'mover', x: 16, y: 13, w: 2, h: 0.5, axis: 'x', range: 0, speed: 1 }); // solid
+    b.solidRect(22, 29, 15, 16); // right ledge
+    b.portal(26, 14);
+  }),
+
+  // 110 — "Don't Look Back": a plain-looking floor. It's a run of tiles that
+  // drop a beat after you stand on them — so it collapses BEHIND you. Keep
+  // moving forward; there is no going back.
+  110: () => piece(110, "Don't Look Back", 34, 17, 'collapse-behind', (b) => {
+    b.solidRect(0, 4, 15, 16);
+    b.spawn(2, 14);
+    for (let x = 5; x <= 28; x++) {
+      b.dynamic({ type: 'falling', x, y: 15, w: 1, h: 0.5, breakDelay: 0.5, respawn: 3 });
+    }
+    b.solidRect(29, 33, 15, 16);
+    b.portal(31, 14);
+  }),
+
   // 177 — "Still": an empty, quiet room. Nothing to see. The floor itself kills
   // if you stand on it too long — keep moving to the exit.
   177: () => piece(177, 'Still', 40, 17, 'standing-still-kills', (b) => {
