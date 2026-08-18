@@ -3,12 +3,92 @@ import { getGame } from '../core/GameManager';
 import { bus } from '../core/bus';
 import { COLOR, getPaletteColor } from '../core/theme';
 import { TILE } from '../core/constants';
+import { Level } from '../game/Level';
 
 class TrapTellsSystem {
   constructor() {
     bus.on('level:start', () => {
       this.initTells();
     });
+
+    bus.on('land', () => {
+      const scene = getGame().activeScene;
+      const player = (scene as any)?.player;
+      if (player && scene) {
+        // Pooled landing dust particles at player's feet
+        const px = player.body.centerX;
+        const py = player.body.bottom;
+        const emitter = this.getPoolEmitter(scene);
+        emitter.setConfig({
+          speedX: { min: -40, max: 40 },
+          speedY: { min: -10, max: -25 },
+          scale: { start: 0.15, end: 0.02 },
+          lifespan: { min: 200, max: 450 },
+          gravityY: 50,
+          tint: 0xffffff
+        });
+        emitter.explode(8, px, py);
+        
+        // Subtle camera shake on heavy landings
+        const settings = getGame().save.get().settings;
+        if (settings.screenShake && !settings.reducedMotion && Math.abs(player.body.vel.y) > 280) {
+          scene.cameras.main.shake(80, 0.002);
+        }
+      }
+    });
+
+    // Override Level static solid tile rendering and projectile updating globally
+    this.setupLevelPrototypeOverrides();
+  }
+
+  private setupLevelPrototypeOverrides() {
+    (Level.prototype as any).drawSolids = function(scene: Phaser.Scene) {
+      const g = scene.add.graphics();
+      g.setDepth(2);
+      const TILE = 32;
+      const self = this as any;
+      for (let y = 0; y < self.rows; y++) {
+        for (let x = 0; x < self.cols; x++) {
+          if (!self.solid[y][x]) continue;
+          const px = x * TILE;
+          const py = y * TILE;
+          drawFuturisticPlatform(g, px, py, TILE, TILE, self.biome);
+        }
+      }
+    };
+
+    (Level.prototype as any).update = function(tMs: number) {
+      const self = this as any;
+      for (const d of self.dynamics) d.syncView();
+      for (const h of self.hazards) h.syncView();
+      if (self.projGfx) {
+        self.projGfx.clear();
+        const pColor = getPaletteColor(COLOR.danger);
+        for (const p of self.projectiles) {
+          const speed = Math.hypot(p.vx, p.vy);
+          const dx = speed > 0 ? p.vx / speed : -1;
+          const dy = speed > 0 ? p.vy / speed : 0;
+          
+          self.projGfx.fillStyle(pColor, 0.22);
+          self.projGfx.fillCircle(p.x - dx * 8, p.y - dy * 8, 3.8);
+          self.projGfx.fillStyle(pColor, 0.45);
+          self.projGfx.fillCircle(p.x - dx * 4, p.y - dy * 4, 4.4);
+          
+          self.projGfx.fillStyle(pColor, 0.95);
+          self.projGfx.fillCircle(p.x, p.y, 5);
+          self.projGfx.fillStyle(0xffffff, 0.95);
+          self.projGfx.fillCircle(p.x, p.y, 2);
+        }
+      }
+      self.redrawSwitches();
+      if (!self.portalView) return;
+      const p = 0.5 + 0.5 * Math.sin(tMs / 320);
+      const glow = self.portalView.getData('glow') as Phaser.GameObjects.Ellipse;
+      const core = self.portalView.getData('core') as Phaser.GameObjects.Arc;
+      glow.setScale(0.9 + p * 0.25).setAlpha(0.1 + p * 0.12);
+      core.setScale(0.85 + p * 0.2);
+      self.portalView.setRotation(tMs / 2600);
+    };
   }
 
   private getPoolEmitter(scene: Phaser.Scene): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -73,14 +153,17 @@ class TrapTellsSystem {
         g.clear();
         if (!this.isVisible()) return;
 
-        const alpha = this.spec.harmless ? 0.72 : 1;
+        const alpha = 1; // Harmless spikes look 100% identical to lethal ones (deception §B)
         const offY = this.offsetY ?? 0;
 
         if (this.kind === 'crusher') {
-          g.fillStyle(0x2b2f3e, 1);
-          g.fillRect(this.x, this.y, this.w, this.h);
-          g.lineStyle(2, this.color, 0.9);
+          // Dark beveled crusher body with neon warning trims
+          g.fillStyle(0x131722, 1);
+          g.fillRoundedRect(this.x, this.y, this.w, this.h, 3);
+          g.lineStyle(2, this.color, 0.85);
           g.strokeRect(this.x, this.y, this.w, this.h);
+          
+          // Crusher steel teeth
           g.fillStyle(this.color, 0.9);
           const teeth = Math.max(2, Math.round(this.w / (TILE / 2)));
           const tw = this.w / teeth;
@@ -94,19 +177,22 @@ class TrapTellsSystem {
         if (this.kind === 'shooter') {
           const cx = this.x + this.w / 2;
           const cy = this.y + this.h / 2;
-          g.fillStyle(0x2b2f3e, 1);
-          g.fillCircle(cx, cy, 6);
+          g.fillStyle(0x131722, 1);
+          g.fillCircle(cx, cy, 7);
+          g.lineStyle(1.5, this.color, 0.8);
+          g.strokeCircle(cx, cy, 7);
+          
           g.fillStyle(this.color, 0.9);
           const dx = this.spec.dirX ?? -1;
           const dy = this.spec.dirY ?? 0;
-          g.fillRect(cx + dx * 4 - 2, cy + dy * 4 - 2, 4, 4);
+          g.fillRect(cx + dx * 5 - 2, cy + dy * 5 - 2, 4, 4);
 
-          // Draw charging ring nozzle warning
+          // Charging nozzle ring warning
           const interval = this.spec.interval ?? 1.6;
           if (interval - this.fireTimer <= 0.35) {
             const warningPulse = 0.5 + 0.5 * Math.sin(scene.time.now * 0.1);
             g.lineStyle(1.5, this.color, 0.4 + warningPulse * 0.4);
-            g.strokeCircle(cx, cy, 10 + warningPulse * 3);
+            g.strokeCircle(cx, cy, 11 + warningPulse * 3);
           }
           return;
         }
@@ -116,26 +202,39 @@ class TrapTellsSystem {
           const p = (((this.t + this.lphase) % cyc) + cyc) % cyc;
           const on = p < this.onTime;
 
-          g.fillStyle(0x2b2f3e, 1);
-          g.fillRect(this.x - 1, this.y - 3, this.w + 2, 3);
-          g.fillRect(this.x - 1, this.bottom, this.w + 2, 3);
-          g.fillStyle(this.color, on ? 0.85 : 0.16);
-          g.fillRect(this.x, this.y, this.w, this.h);
-
-          // Draw charging beam hum
-          if (!on && (cyc - p <= 0.35)) {
-            const flicker = Math.random() > 0.45 ? 0.65 : 0.15;
-            g.fillStyle(0xffffff, flicker);
-            const vertical = this.h >= this.w;
-            if (vertical) g.fillRect(this.x + this.w / 2 - 1, this.y, 2, this.h);
-            else g.fillRect(this.x, this.y + this.h / 2 - 1, this.w, 2);
+          // Matte dark generator nozzles
+          g.fillStyle(0x131722, 1);
+          const isVert = this.h >= this.w;
+          if (isVert) {
+            g.fillRect(this.x, this.y, this.w, 4);
+            g.fillRect(this.x, this.bottom - 4, this.w, 4);
+          } else {
+            g.fillRect(this.x, this.y, 4, this.h);
+            g.fillRect(this.right - 4, this.y, 4, this.h);
           }
 
+          // Laser beam
+          const laserColor = getPaletteColor(COLOR.danger);
           if (on) {
-            g.fillStyle(0xffffff, 0.55);
-            const vertical = this.h >= this.w;
-            if (vertical) g.fillRect(this.x + this.w / 2 - 1, this.y, 2, this.h);
-            else g.fillRect(this.x, this.y + this.h / 2 - 1, this.w, 2);
+            g.fillStyle(laserColor, 0.35);
+            g.fillRect(this.x, this.y, this.w, this.h);
+            
+            g.fillStyle(0xffffff, 0.95);
+            if (isVert) {
+              g.fillRect(this.x + this.w / 2 - 2, this.y + 4, 4, this.h - 8);
+            } else {
+              g.fillRect(this.x + 4, this.y + this.h / 2 - 2, this.w - 8, 4);
+            }
+          } else if (cyc - p <= 0.45) {
+            // Charging warning flicker
+            const chargeRatio = (0.45 - (cyc - p)) / 0.45;
+            const flicker = Math.random() > 0.3 ? 0.72 : 0.15;
+            g.fillStyle(laserColor, flicker * chargeRatio * 0.4);
+            if (isVert) {
+              g.fillRect(this.x + this.w / 2 - 1, this.y + 4, 2, this.h - 8);
+            } else {
+              g.fillRect(this.x + 4, this.y + this.h / 2 - 1, this.w - 8, 2);
+            }
           }
           return;
         }
@@ -161,7 +260,7 @@ class TrapTellsSystem {
               cx + Math.cos(a - 0.4) * r * 0.35, cy + Math.sin(a - 0.4) * r * 0.35,
             );
           }
-          g.fillStyle(0x151822, 1);
+          g.fillStyle(0x11131a, 1);
           g.fillCircle(cx, cy, r * 0.25);
         }
       };
@@ -210,101 +309,63 @@ class TrapTellsSystem {
 
         if (this.type === 'falling') {
           if (this.fallOffset > TILE * 3) return;
-          const a = this.fell ? 0.6 : 1;
-          g.fillStyle(this._fill, a);
-          g.fillRoundedRect(drawX, drawY, this.w, this.h, 4);
-
-          // Flash amber warning top on break progress
-          const progress = this.breakDelay > 0 ? this.breakTimer / this.breakDelay : 0;
-          const flashVal = Math.sin(scene.time.now * 0.045) > 0 ? 0xffa800 : 0xffffff;
-          const topColor = progress > 0 ? flashVal : 0xffa800;
-          g.fillStyle(topColor, 0.9 * a);
-          g.fillRoundedRect(drawX, drawY, this.w, Math.min(5, this.h), 3);
+          // Sagging/shaking visual presentation
+          const ratio = this.breakTimer / this.breakDelay;
+          const extraY = Math.pow(ratio, 2) * 5; // sags down slightly before drop
+          drawFuturisticPlatform(g, drawX, drawY + extraY, this.w, this.h, level.biome, 'falling');
           return;
         }
 
         if (this.type === 'oneway') {
-          g.fillStyle(this._fill, 0.5);
-          g.fillRect(drawX, drawY + 2, this.w, this.h - 2);
-          g.fillStyle(0x00d1ff, 0.95);
-          g.fillRect(drawX, drawY, this.w, 3);
-          g.fillStyle(0x00d1ff, 0.4);
-          for (let dx = 2; dx < this.w - 2; dx += 6) {
-            g.fillRect(drawX + dx, drawY + this.h - 1, 3, 1);
+          drawFuturisticPlatform(g, drawX, drawY, this.w, this.h, level.biome, 'oneway');
+          return;
+        }
+
+        // Draw fake bait identically to a normal real platform (deception §B)
+        if (this.type === 'fake') {
+          const player = (scene as any).player;
+          const overlapping = player && player.body &&
+                              player.body.right > this.x && player.body.left < this.x + this.w &&
+                              player.body.bottom > this.y && player.body.top < this.y + this.h;
+          if (overlapping) {
+            this.wasTouched = true;
+          }
+          
+          let alphaOverride = 1;
+          let extraOffsetX = 0;
+          if (this.wasTouched) {
+            this.glitchTimer = (this.glitchTimer ?? 250) - 16;
+            if (this.glitchTimer > 0) {
+              extraOffsetX = Math.sin(scene.time.now * 0.15) * 1.5;
+              alphaOverride = 0.3 + 0.3 * Math.sin(scene.time.now * 0.05);
+            } else {
+              alphaOverride = 0;
+            }
+          }
+          if (alphaOverride > 0) {
+            drawFuturisticPlatform(g, drawX + extraOffsetX, drawY, this.w, this.h, level.biome, 'fake', {
+              vanishAlpha: alphaOverride
+            });
           }
           return;
         }
 
-        // Standard dynamic blocks (movers, vanish, breakable, fake bait)
-        const fill = this.platformFill();
-        const top = this.platformTop();
-
-        // Vanish blink static flicker
-        let opacity = this.type === 'vanish' ? 0.9 : 1;
+        // Standard dynamic platforms
+        let vanishAlpha = 1;
         if (this.type === 'vanish') {
           const cycle = this.onTime + this.offTime;
           const p = ((this.t + this.phase) % cycle + cycle) % cycle;
           if (this.onTime - p < 0.35) {
-            opacity = Math.random() > 0.4 ? 0.95 : 0.2;
+            // Edge flicker/glitch warning before vanishing
+            vanishAlpha = Math.random() > 0.4 ? 0.92 : 0.16;
           }
+          if (!this.vanishVisible()) vanishAlpha = 0;
         }
 
-        // Golden/Rainbow holographic bait shimmer for fake platforms
-        let tintFill = fill;
-        let tintTop = top;
-        if (this.type === 'fake') {
-          const player = (scene as any).player;
-          const isNear = player && player.body && Math.abs(player.body.centerX - (this.x + this.w / 2)) < TILE * 3;
-          if (isNear) {
-            // Subtle blue digital hologram hum scanline
-            opacity = 0.88 + 0.12 * Math.sin(scene.time.now * 0.035);
-            g.fillStyle(tintFill, opacity);
-            g.fillRoundedRect(drawX, drawY, this.w, this.h, 5);
-            g.fillStyle(tintTop, opacity * 0.9);
-            g.fillRoundedRect(drawX, drawY, this.w, Math.min(6, this.h), 4);
-
-            const scanY = drawY + ((scene.time.now * 0.03) % this.h);
-            g.fillStyle(0x00d1ff, 0.18);
-            g.fillRect(drawX, scanY, this.w, 2);
-            return;
-          }
-        }
-
-        g.fillStyle(tintFill, opacity);
-        g.fillRoundedRect(drawX, drawY, this.w, this.h, 5);
-        g.fillStyle(tintTop, opacity * 0.9);
-        g.fillRoundedRect(drawX, drawY, this.w, Math.min(6, this.h), 4);
-
-        // Draw mechanical gears on moving platforms
-        if (this.type === 'mover') {
-          const gearR = Math.min(this.w, this.h) * 0.7;
-          const gearY = drawY + this.h / 2;
-          const rot = (this.x + this.y) / 10;
-          
-          const drawGear = (cx: number) => {
-            g.fillStyle(0x454d66, 0.75);
-            g.fillCircle(cx, gearY, gearR);
-            g.lineStyle(1.5, 0x111318, 0.8);
-            g.strokeCircle(cx, gearY, gearR);
-            g.lineStyle(2, 0x454d66, 0.9);
-            for (let j = 0; j < 6; j++) {
-              const angle = rot + (j * Math.PI) / 3;
-              g.lineBetween(cx, gearY, cx + Math.cos(angle) * (gearR + 3), gearY + Math.sin(angle) * (gearR + 3));
-            }
-          };
-          drawGear(drawX + 16);
-          if (this.w > 40) drawGear(drawX + this.w - 16);
-        }
-
-        // Cracks for breakable blocks
-        if (this.type === 'breakable' && this.breakProgress > 0.05) {
-          g.lineStyle(1.5, 0x000000, 0.35 + this.breakProgress * 0.4);
-          const segments = 3;
-          for (let i = 1; i <= segments; i++) {
-            const cx = drawX + (this.w * i) / (segments + 1);
-            g.lineBetween(cx, drawY + 2, cx + (i % 2 ? 4 : -4), drawY + this.h - 2);
-          }
-        }
+        drawFuturisticPlatform(g, drawX, drawY, this.w, this.h, level.biome, this.type, {
+          breakProgress: this.breakProgress,
+          vanishAlpha: vanishAlpha
+        });
       };
     }
 
@@ -414,7 +475,7 @@ class TrapTellsSystem {
           }
         }
 
-        // Crusher direction warning flip
+        // Crusher direction warning flip & impact slam effects
         if (h.kind === 'crusher') {
           const movingDown = h.y - h.baseY > 0.01 && (h.y - h.baseY < (h.spec.range ?? 2) * TILE - 5);
           if (movingDown && !h.warningPlayed) {
@@ -423,17 +484,41 @@ class TrapTellsSystem {
           } else if (!movingDown) {
             h.warningPlayed = false;
           }
+
+          const bottomY = h.baseY + (h.spec.range ?? 2) * TILE;
+          const reachedBottom = Math.abs(h.y - bottomY) < 2;
+          if (reachedBottom && !h.impactPlayed) {
+            h.impactPlayed = true;
+            
+            // Crusher slam sparks
+            const emitter = this.getPoolEmitter(scene);
+            emitter.setConfig({
+              speedX: { min: -75, max: 75 },
+              speedY: { min: -10, max: -30 },
+              scale: { start: 0.28, end: 0.05 },
+              lifespan: { min: 250, max: 550 },
+              gravityY: 100,
+              tint: getPaletteColor(COLOR.interactive)
+            });
+            emitter.explode(15, h.x + h.w / 2, h.bottom);
+            
+            if (shake && !reduced) {
+              scene.cameras.main.shake(120, 0.006);
+            }
+            bus.emit('trap:sting', { type: 'crush-impact' });
+          } else if (!reachedBottom) {
+            h.impactPlayed = false;
+          }
         }
       }
 
       // 2. Read Dynamics (already advanced by GameScene's fixed step).
       for (const d of level.dynamics ?? []) {
-        // Breakable shudder & crumb particles
+        // Breakable platform shudder and decay effects
         if (d.type === 'breakable') {
           if (d.breakProgress > 0 && d.breakProgress < 1) {
-            d.offsetX = Math.sin(time * 0.08) * d.breakProgress * 2.8;
+            d.offsetX = Math.sin(time * 0.1) * d.breakProgress * 3;
             if (Math.random() < d.breakProgress * 0.38) {
-              // Spawn single crumble particle falling down
               const px = d.x + Math.random() * d.w;
               const py = d.y + d.h;
               const emitter = this.getPoolEmitter(scene);
@@ -450,12 +535,11 @@ class TrapTellsSystem {
             d.offsetX = 0;
           }
 
-          // Crumble break sound trigger
           if (d.broken && !d.wasBroken) {
             d.wasBroken = true;
             bus.emit('trap:sting', { type: 'pop-out' });
             
-            // Shrapnel burst
+            // Breakable block shrapnel
             const emitter = this.getPoolEmitter(scene);
             emitter.setConfig({
               speed: { min: 40, max: 120 },
@@ -469,11 +553,11 @@ class TrapTellsSystem {
           }
         }
 
-        // Falling platform shudder warning
+        // Falling platform shake
         if (d.type === 'falling') {
           if (d.breakTimer > 0 && !d.fell) {
             const ratio = d.breakTimer / d.breakDelay;
-            d.offsetX = Math.sin(time * 0.08) * ratio * 2.2;
+            d.offsetX = Math.sin(time * 0.12) * ratio * 3.5;
           } else {
             d.offsetX = 0;
           }
@@ -485,6 +569,95 @@ class TrapTellsSystem {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       scene.events.off(Phaser.Scenes.Events.POST_UPDATE, updateTells);
     });
+  }
+}
+
+// ── GLOBAL DYNAMIC & STATIC PLATFORM PRESENTATION DRAW HELPERS ──
+function drawFuturisticPlatform(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  biome: any,
+  type?: string,
+  extra?: {
+    breakProgress?: number,
+    vanishAlpha?: number,
+    shakeOffset?: number,
+    isOneWay?: boolean
+  }
+) {
+  const topColor = getPaletteColor(biome.platformTop ?? COLOR.interactive);
+  const bodyColor = 0x11131a; // dark matte body
+  const bottomColor = 0x050608; // darker bottom edge
+  
+  const vanishAlpha = extra?.vanishAlpha ?? 1;
+  if (vanishAlpha <= 0) return;
+
+  // 1. Soft drop shadow
+  g.fillStyle(0x000000, 0.38 * vanishAlpha);
+  g.fillRect(x, y + 4, w, h);
+
+  // 2. Beveled body block
+  g.fillStyle(bodyColor, vanishAlpha);
+  g.fillRoundedRect(x, y, w, h, 3);
+
+  // 3. Tech style dividing lines
+  g.lineStyle(1, 0x222633, 0.28 * vanishAlpha);
+  if (h > 12) {
+    g.lineBetween(x + 2, y + h / 2, x + w - 2, y + h / 2);
+  }
+  if (w > 24) {
+    g.lineBetween(x + w / 3, y + 2, x + w / 3, y + h - 2);
+    g.lineBetween(x + (2 * w) / 3, y + 2, x + (2 * w) / 3, y + h - 2);
+  }
+
+  // 4. Darker bottom rim
+  g.fillStyle(bottomColor, 0.85 * vanishAlpha);
+  g.fillRect(x, y + h - 2, w, 2);
+
+  // 5. Bright top edge
+  const isOneWay = extra?.isOneWay ?? (type === 'oneway');
+  if (isOneWay) {
+    g.lineStyle(2, topColor, 0.95 * vanishAlpha);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + w, y);
+    g.strokePath();
+
+    g.fillStyle(topColor, 0.25 * vanishAlpha);
+    for (let dx = 3; dx < w - 3; dx += 8) {
+      g.fillRect(x + dx, y + h - 3, 2, 2);
+    }
+  } else {
+    g.fillStyle(topColor, 0.95 * vanishAlpha);
+    g.fillRect(x, y, w, 2.5);
+  }
+
+  // 6. Draw dynamic indicators
+  if (type === 'mover') {
+    const time = g.scene.time.now;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 0.006);
+    g.fillStyle(topColor, (0.35 + pulse * 0.3) * vanishAlpha);
+    g.fillCircle(x + w / 2, y + h / 2, Math.min(w, h) * 0.25);
+    g.lineStyle(1, topColor, 0.5 * vanishAlpha);
+    g.strokeCircle(x + w / 2, y + h / 2, Math.min(w, h) * 0.35);
+  } else if (type === 'breakable') {
+    const progress = extra?.breakProgress ?? 0;
+    if (progress > 0.02) {
+      g.lineStyle(1.8, 0x000000, (0.45 + progress * 0.45) * vanishAlpha);
+      const numCracks = Math.max(1, Math.round(w / 28));
+      for (let c = 0; c < numCracks; c++) {
+        const cx = x + (w * (c + 1)) / (numCracks + 1);
+        const wiggle = Math.sin(c * 15) * 3;
+        g.beginPath();
+        g.moveTo(cx, y + 2.5);
+        g.lineTo(cx + wiggle, y + h * 0.4);
+        g.lineTo(cx - wiggle * 0.5, y + h - 2);
+        g.strokePath();
+      }
+    }
   }
 }
 
