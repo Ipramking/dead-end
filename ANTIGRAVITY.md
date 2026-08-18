@@ -1,6 +1,71 @@
 # DEAD END — Antigravity work order
 
-> ## ROUND 13 (current) — make the new toys FEEL amazing
+> ## ROUND 14 (current) — PLATFORM OVERHAUL + stop telegraphing the lies
+> Round 13 (dash feel + mobile dash) is **merged** — great. Also: I fixed a
+> crash in your CameraSystem (it read `player.body.velocity`; our PhysicsBody
+> uses `player.body.vel` — there is no `velocity`. Threw every frame in the
+> POST_UPDATE zoom. Use `.vel`). This is your biggest round: the platforms look
+> like plain collision rectangles, and the deception is over-telegraphed. Branch
+> `feat/antigravity-14` off latest `master`. Same hands-off rules (no gameplay/
+> geometry/content/logic files; render via bus + getGame() seams + your own FX/UI;
+> never call `.update()` on a gameplay object; pair `bus.on` with its unsub on
+> SHUTDOWN). Builds green, `npm test` + `npm run validate` pass. PR to master.
+>
+> ── A. PLATFORM VISUAL LANGUAGE (the main job) ──
+> Keep the simple rectangle collision — upgrade only the PRESENTATION. In the
+> dynamic + grid tile renderer (TrapTellsSystem draws dynamics; the static grid
+> tiles are drawn in Level.build's tile pass — if you need a seam there, tell me
+> and I'll expose one, do NOT edit Level.ts). Give every platform:
+>   - a darker matte body, a BRIGHTER top edge (the collision surface must read
+>     instantly), a slightly darker bottom edge, subtle bevel/corner treatment,
+>     a soft drop shadow beneath, faint interior lines/noise. Clean, futuristic,
+>     minimalist-neon — NOT rocks/grass. Depth via light, not heavy 3D.
+>   - Visual VARIANTS off the same geometry (dynamic.type already tells you which):
+>     mover = faint animated indicator/mechanical ease; breakable = segmented +
+>     cracks that deepen with `breakProgress`; vanish = edge flicker/glitch before
+>     it goes; falling(trapdoor) = sag/shake warning (`breakTimer`); oneway =
+>     bright top surface, hollow underside; ghost = invisible (leave it).
+>   - Land reaction: tiny impact squash + a few pooled particles + (subtle) shake.
+>   - Destruction (breakable/falling): warning → vibrate → crack/fragment → drop →
+>     particles → gone, FAST so retries stay instant. Pool everything.
+> Visual hierarchy (§13): normal platforms barely lit; interactive slightly more;
+> checkpoint distinct; PORTAL strongest; hazards readable but not always obvious.
+> Colour must NOT alone reveal safe-vs-dangerous.
+>
+> ── B. STOP TELEGRAPHING THE LIES (critical for the deception overhaul) ──
+> The game just went deception-forward: most spikes are now fakes/ambushes. The
+> illusion breaks if the FX announces them. Rules:
+>   - A `harmless` spike must render **IDENTICAL** to a lethal one — remove the
+>     0.72-alpha tell in TrapTellsSystem. Same for a `fake` platform vs a real
+>     one: identical until touched.
+>   - No PRE-interaction tell for deception. Post-interaction feedback is fine
+>     (a breakable cracks once you STAND on it; a trapdoor shakes once you're on
+>     it). The difference: don't reveal a trap before the player commits.
+>   - `hiddenUntilNear` / `trigger` spikes: keep them invisible until they arm,
+>     then a SHARP pop-out (you already do this) — good, that's a reaction not a
+>     pre-tell. Just don't pre-highlight them.
+>   - You MAY keep an ultra-subtle, learnable clue on a lie (a faint shimmer, a
+>     hair-off tint) — the design allows a discoverable pattern — but it must be
+>     subtle enough that a new player won't catch it.
+>
+> ── C. HAZARD ANIMATION polish (§16 of the platform brief) ──
+> spikes anticipate→pop→retract; blades ease; crushers vibrate→slam→impact
+> particles; lasers charge→flicker→fire→cooldown; projectiles muzzle-flash→trail→
+> impact. You have most of this in TrapTells — refine timing + pool particles.
+>
+> Performance (§17): pool particles/emitters, lightweight shapes, no per-frame
+> allocations — this must stay smooth on mobile.
+>
+> FYI I'm doing the gameplay half in parallel: identical-platforms-different-
+> behaviour placement, "floor collapses behind you" and "moving platform carries
+> you into a hazard" set-pieces, and more misdirection levels. If you need a new
+> bus event or a render seam (e.g. into the static tile pass), ask and I'll add it.
+> Quality bar: "simple geometry, extremely polished presentation." PR to master.
+>
+> ---
+> (Earlier rounds below.)
+
+> ## ROUND 13 — make the new toys FEEL amazing
 > Round 12 (escalating atmosphere, per-signature tells, audio polish, finale,
 > menu/loading) is **merged** — great work. Since then I added a "fun pass" on
 > the gameplay side, and it needs your feel/juice. Branch `feat/antigravity-13`
