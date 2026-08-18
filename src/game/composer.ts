@@ -370,7 +370,10 @@ function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: 
   if (gap < 2) return;
   const r = rng();
   if (plan.mechanics.movers && r < 0.30) {
-    b.dynamic({ type: 'mover', x: mx, y: y + 1, w: 2, h: 0.5, axis: 'x', range: gap, speed: 70 });
+    // Sometimes it looks stationary — a solid ledge across the gap — until you
+    // land, then it slides. (Only from level 40, once the player trusts movers.)
+    const ridden = plan.level >= 40 && rng() < 0.35;
+    b.dynamic({ type: 'mover', x: mx, y: y + 1, w: 2, h: 0.5, axis: 'x', range: gap, speed: 70, ...(ridden ? { startWhen: 'ridden' as const } : {}) });
   } else if (plan.mechanics.falling && r < 0.52) {
     // A crumbling bridge — cross before it drops (the gap is jumpable anyway).
     b.dynamic({ type: 'falling', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5, breakDelay: 0.5, respawn: 2 });
