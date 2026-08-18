@@ -750,6 +750,13 @@ class BackgroundFx {
       if (level) {
         const TILE = 32;
         const isPeaceful = this.special === 'peaceful';
+
+        // Perf: only draw neon for elements inside the camera viewport (+margin).
+        // Off-screen glow is invisible, so culling it keeps big levels smooth.
+        const view = cam.worldView;
+        const M = 80;
+        const vis = (px: number, py: number) =>
+          px >= view.x - M && px <= view.right + M && py >= view.y - M && py <= view.bottom + M;
         
         // Glow scale and pulsation speed escalate with difficulty
         const glowScale = isPeaceful ? 0.35 : 0.4 + (this.difficulty / 10) * 0.9;
@@ -760,6 +767,7 @@ class BackgroundFx {
         for (const p of level.gravityPads ?? []) {
           const cx = p.x * TILE + TILE / 2;
           const cy = p.y * TILE + TILE / 2;
+          if (!vis(cx, cy)) continue;
           this.neonGfx.lineStyle(1.5 * glowScale, getPaletteColor(COLOR.interactive), 0.45 + pulse * 0.35);
           this.neonGfx.strokeCircle(cx, cy, 14 + pulse * 4);
         }
@@ -768,6 +776,7 @@ class BackgroundFx {
         for (const s of level.switches ?? []) {
           const px = s.x * TILE;
           const py = s.y * TILE;
+          if (!vis(px + TILE / 2, py)) continue;
           const on = level.channels[s.channel] === true;
           this.neonGfx.fillStyle(on ? getPaletteColor(COLOR.success) : getPaletteColor(COLOR.interactive), 0.4 + pulse * 0.3);
           this.neonGfx.fillCircle(px + TILE / 2, py + TILE - 12, 4 + pulse * 1.5);
@@ -779,6 +788,7 @@ class BackgroundFx {
           const h = (t.h ?? 1) * TILE;
           const cx = t.x * TILE + w / 2;
           const cy = t.y * TILE + h / 2;
+          if (!vis(cx, cy)) continue;
           this.neonGfx.lineStyle(2 * glowScale, getPaletteColor(COLOR.interactive), 0.3 + pulse * 0.25);
           this.neonGfx.strokeCircle(cx, cy, Math.min(w, h) * 0.6 + pulse * 2);
         }
@@ -786,6 +796,7 @@ class BackgroundFx {
         // D. Hazards (Spikes & Blades)
         for (const h of level.hazards ?? []) {
           if (!h.isVisible()) continue;
+          if (!vis(h.x + h.w / 2, h.y + h.h / 2)) continue;
 
           const isLethal = h.isLethalNow();
           // In peaceful level, render spikes/blades in calming yellow/gold
@@ -824,7 +835,7 @@ class BackgroundFx {
 
         // E. Portal: swirling vortex with escalating additive outer glow
         const portal = level.portal;
-        if (portal) {
+        if (portal && vis(portal.x, portal.y)) {
           const cx = portal.x;
           const cy = portal.y;
           const portalColor = isPeaceful ? 0x00bcd4 : getPaletteColor(COLOR.success);
@@ -856,6 +867,7 @@ class BackgroundFx {
           for (const fp of level.fakePortals ?? []) {
             const fcx = fp.x * TILE + TILE / 2;
             const fcy = fp.y * TILE + TILE / 2;
+            if (!vis(fcx, fcy)) continue;
             const shimmer = 0.5 + 0.5 * Math.sin(time * 0.03 + fcx);
             if (Math.random() > 0.85) {
               this.neonGfx.lineStyle(1.5, 0xff00ff, shimmer * 0.4);
@@ -868,6 +880,7 @@ class BackgroundFx {
         if (this.signature === 'floor-bites') {
           for (const h of level.hazards ?? []) {
             if (h.kind === 'spike' && (h.spec.trigger || h.spec.hiddenUntilNear)) {
+              if (!vis(h.x + h.w / 2, h.y + h.h / 2)) continue;
               const warmColor = 0xffa800; // Warm amber tell
               this.neonGfx.fillStyle(warmColor, 0.08 + 0.06 * Math.sin(time * 0.02 + h.x));
               this.neonGfx.fillRect(h.x, h.y + h.h - 3, h.w, 3);
