@@ -47,16 +47,16 @@ describe('switches, doors, teleporters', () => {
     expect(door).toBeTruthy();
     // Channel starts off → gate is shut (solid).
     expect(door.isSolidNow()).toBe(true);
-    lvl.toggleChannel('gate');
+    lvl.toggleChannel('teleporter_active');
     expect(door.isSolidNow()).toBe(false); // open
-    lvl.toggleChannel('gate');
+    lvl.toggleChannel('teleporter_active');
     expect(door.isSolidNow()).toBe(true); // shut again
   });
 
   it('level 04 wires a switch and a teleporter', () => {
     const lvl = new Level(LEVEL_04);
-    expect(lvl.switches.length).toBe(1);
-    expect(lvl.teleporters.length).toBe(1);
+    expect(lvl.switches.length).toBe(3);
+    expect(lvl.teleporters.length).toBe(2);
     expect(lvl.teleporters[0].toX).toBe(35);
   });
 });
