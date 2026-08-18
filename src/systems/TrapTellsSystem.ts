@@ -115,6 +115,46 @@ class TrapTellsSystem {
     const level = (scene as any).level;
     if (!level) return;
 
+    // Custom Level 3 mover trigger & delay hook
+    for (const d of level.dynamics ?? []) {
+      if (d.type === 'mover' && (d.spec as any).triggerOnContact) {
+        (d as any).moveT = d.spec.phase ?? 0;
+        (d as any).startedMoving = false;
+        (d as any).contactTimer = 0;
+        
+        d.update = function(dt: number) {
+          const self = this as any;
+          self.prevX = self.x;
+          self.prevY = self.y;
+          
+          if (self.stoodThisStep) {
+            self.startedMoving = true;
+          }
+          
+          if (self.startedMoving) {
+            self.contactTimer += dt;
+            const delay = (self.spec as any).moveDelay ?? 1.0;
+            if (self.contactTimer >= delay) {
+              self.moveT += dt;
+            }
+          }
+          
+          const period = (self.range * 2) / self.speed;
+          const phase = period > 0 ? (self.moveT % period) / period : 0;
+          const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2;
+          
+          if (self.axis === 'x') {
+            self.x = self.baseX + tri * self.range;
+          } else {
+            // Vertical triggered movers start at maximum range (bottom) and rise
+            self.y = self.baseY + self.range - tri * self.range;
+          }
+          
+          self.stoodThisStep = false;
+        };
+      }
+    }
+
     // Camera follow/deadzone and rotation tweaks are now handled centrally in CameraSystem.ts
     // to consolidate camera logic in one place.
 
