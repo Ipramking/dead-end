@@ -284,6 +284,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       if (getGame().save.get().currentLevel >= 90) {
         const cp = this.level.respawnPoint();
         this.player.respawn(cp.x, cp.y);
+        this.resetGravity();
         this.cameras.main.flash(220, 124, 40, 40);
         getGame().speak('Wrong one. Back you go.');
       } else {
@@ -406,9 +407,17 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   }
 
   /** Lost a heart: back to the level's beginning, hearts intact. */
+  /** Return gravity to normal — so you never respawn or restart upside-down
+   *  after dying in a flipped (gravity-pad) section. */
+  private resetGravity(): void {
+    this.world.gravity.y = this.baseGravityY;
+    this.gravityCooldown = 0;
+  }
+
   private respawn(): void {
     const cp = this.level.respawnPoint();
     this.player.respawn(cp.x, cp.y);
+    this.resetGravity();
     this.cameras.main.flash(160, 9, 10, 15);
     this.dying = false;
     this.idleTime = 0;
@@ -542,7 +551,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.paused = true;
     this.pauseOverlay.show({
       onResume: () => { this.paused = false; },
-      onRestart: () => { this.paused = false; const c = this.level.respawnPoint(); this.player.respawn(c.x, c.y); },
+      onRestart: () => { this.paused = false; const c = this.level.respawnPoint(); this.player.respawn(c.x, c.y); this.resetGravity(); },
       onQuit: () => { this.paused = false; this.toMenu(); },
     });
   }
