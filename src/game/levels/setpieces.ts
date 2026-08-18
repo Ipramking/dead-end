@@ -78,6 +78,30 @@ export const SET_PIECES: Record<number, () => LevelData> = {
     b.portal(31, 14);
   }),
 
+  // 95 — "The Escort": a moving platform ferries you across a pit — but it's
+  // carrying you straight into a blade at the far end. It looks helpful. Jump
+  // off onto the ledge BEFORE it reaches the blade.
+  95: () => piece(95, 'The Escort', 34, 17, 'the-escort-betrays', (b) => {
+    b.solidRect(0, 5, 15, 16);
+    b.spawn(2, 14);
+    b.dynamic({ type: 'mover', x: 6, y: 14, w: 3, h: 0.5, axis: 'x', range: 13, speed: 55 }); // "helpful" ferry
+    b.hazard({ kind: 'blade', x: 19, y: 13, w: 1.4, h: 1.4, rotate: true, speed: 200 });        // …the destination
+    b.solidRect(20, 33, 15, 16); // the safe ledge you must bail onto first
+    b.portal(28, 14);
+  }),
+
+  // 145 — "Wrong Instinct": a bed of vicious-looking spikes on the floor — all
+  // harmless. Walk through them. Your instinct is to jump… which arms a hidden
+  // ceiling blade right where you'd be. The scary route is the safe one.
+  145: () => piece(145, 'Wrong Instinct', 30, 17, 'jumping-is-wrong', (b) => {
+    b.solidRect(0, 29, 15, 16);
+    b.spawn(2, 14);
+    for (let x = 10; x <= 18; x++) b.spike(x, 14, { harmless: true }); // looks lethal, isn't
+    // Jump anywhere over the bed and a hidden blade springs where you'd rise.
+    b.hazard({ kind: 'blade', x: 14, y: 11, w: 1.6, h: 1.6, rotate: true, speed: 220, trigger: 'jump', triggerRange: 6 });
+    b.portal(26, 14);
+  }),
+
   // 177 — "Still": an empty, quiet room. Nothing to see. The floor itself kills
   // if you stand on it too long — keep moving to the exit.
   177: () => piece(177, 'Still', 40, 17, 'standing-still-kills', (b) => {
