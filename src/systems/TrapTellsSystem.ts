@@ -7,6 +7,7 @@ import { Level } from '../game/Level';
 import { LevelManager } from '../game/LevelManager';
 import { Hazard } from '../game/hazards';
 import { LEVEL_06 } from '../game/levels/level06';
+import { LEVEL_07 } from '../game/levels/level07';
 
 class TrapTellsSystem {
   constructor() {
@@ -50,6 +51,9 @@ class TrapTellsSystem {
     LevelManager.prototype.dataFor = function(level: number) {
       if (level === 6) {
         return LEVEL_06;
+      }
+      if (level === 7) {
+        return LEVEL_07;
       }
       return originalDataFor.call(this, level);
     };

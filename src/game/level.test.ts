@@ -5,6 +5,7 @@ import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
 import { LEVEL_04 } from './levels/level04';
 import { LEVEL_06 } from './levels/level06';
+import { LEVEL_07 } from './levels/level07';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -44,6 +45,13 @@ describe('level parsing — trigger tiles', () => {
     const lvl = new Level(LEVEL_06);
     expect(lvl.hazards.length).toBe(25); // 25 hazards configured in LEVEL_06
     expect(lvl.checkpoints.length).toBe(1);
+  });
+
+  it('level 07 parses correctly with collapsing floor dynamics and checkpoints', () => {
+    const lvl = new Level(LEVEL_07);
+    expect(lvl.dynamics.length).toBe(14); // 14 dynamics configured in LEVEL_07
+    expect(lvl.checkpoints.length).toBe(1);
+    expect(lvl.switches.length).toBe(1);
   });
 });
 
