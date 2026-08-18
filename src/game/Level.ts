@@ -418,8 +418,12 @@ export class Level implements SolidGrid {
   }
 
   private drawSolids(scene: Phaser.Scene): void {
-    const g = scene.add.graphics();
-    g.setDepth(2);
+    // Draw every tile ONCE into an offscreen Graphics, then bake it into static
+    // RenderTexture strips. A Graphics re-tessellates all of its thousands of
+    // rects every frame; a RenderTexture is a single textured quad — a huge
+    // win on wide levels. Strips stay ≤1920px so we never exceed a GPU's max
+    // texture size (mobile can be 4096) even on the widest maps.
+    const g = scene.make.graphics({ x: 0, y: 0 });
     for (let y = 0; y < this.rows; y++) {
       for (let x = 0; x < this.cols; x++) {
         if (!this.solid[y][x]) continue;
@@ -438,6 +442,16 @@ export class Level implements SolidGrid {
         }
       }
     }
+
+    const stripCols = 60; // 60 × 32 = 1920px per strip
+    const h = this.rows * TILE;
+    for (let sx = 0; sx < this.cols; sx += stripCols) {
+      const sw = Math.min(stripCols, this.cols - sx) * TILE;
+      const worldX = sx * TILE;
+      const rt = scene.add.renderTexture(worldX, 0, sw, h).setOrigin(0, 0).setDepth(2);
+      rt.draw(g, -worldX, 0); // shift so this strip's slice lands at the RT origin
+    }
+    g.destroy();
   }
 
   private drawPortal(scene: Phaser.Scene): Phaser.GameObjects.Container {

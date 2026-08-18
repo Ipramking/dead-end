@@ -8,8 +8,8 @@ import { planFor } from '../game/levelPlan';
 class BackgroundFx {
   private gridSprite: Phaser.GameObjects.TileSprite | null = null;
   private glowSprite: Phaser.GameObjects.Sprite | null = null;
-  private midGroundGfx: Phaser.GameObjects.Graphics | null = null;
-  private nearGroundGfx: Phaser.GameObjects.Graphics | null = null;
+  private midGroundRts: Phaser.GameObjects.RenderTexture[] = [];
+  private nearGroundRts: Phaser.GameObjects.RenderTexture[] = [];
   private neonGfx: Phaser.GameObjects.Graphics | null = null;
   private hostileOverlay: Phaser.GameObjects.Graphics | null = null;
   private sparkEmitter: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
@@ -72,6 +72,32 @@ class BackgroundFx {
     bus.on('dash', () => {
       this.dashSpeedLinesTimer = 160;
     });
+  }
+
+  /** Draw a static overlay ONCE via a callback and bake it into RenderTexture
+   *  strips (≤1920px each, so we never blow past a GPU's max texture size).
+   *  Returns the strips so the caller can destroy them on re-init. */
+  private bakeStrips(
+    scene: Phaser.Scene,
+    depth: number,
+    scrollFactor: number,
+    worldW: number,
+    minY: number,
+    h: number,
+    drawFn: (g: Phaser.GameObjects.Graphics) => void,
+  ): Phaser.GameObjects.RenderTexture[] {
+    const g = scene.make.graphics({ x: 0, y: 0 });
+    drawFn(g);
+    const out: Phaser.GameObjects.RenderTexture[] = [];
+    const STRIP = 1920;
+    for (let x = 0; x < worldW; x += STRIP) {
+      const sw = Math.min(STRIP, worldW - x);
+      const rt = scene.add.renderTexture(x, minY, sw, h).setOrigin(0, 0).setDepth(depth).setScrollFactor(scrollFactor);
+      rt.draw(g, -x, -minY);
+      out.push(rt);
+    }
+    g.destroy();
+    return out;
   }
 
   private reinit() {
@@ -177,57 +203,40 @@ class BackgroundFx {
     const levelHeight = (scene as any).level?.pixelHeight || height;
 
     // 3. Parallax Support Layer A: Midground (Trusses & hanging wires)
-    if (this.midGroundGfx) this.midGroundGfx.destroy();
-    this.midGroundGfx = scene.add.graphics();
-    this.midGroundGfx.setDepth(-10);
-    this.midGroundGfx.setScrollFactor(0.18);
-
+    // Baked into static RenderTexture strips (drawn once) instead of a live
+    // Graphics that re-tessellates its curves every frame — a real perf win.
+    this.midGroundRts.forEach((r) => r.destroy());
     const pillarColor = isPeaceful ? 0x90a4ae : 0x0a0c12;
     const cableColor = isPeaceful ? 0xb0bec5 : 0x090b10;
-
-    for (let x = 100; x < levelWidth; x += 360) {
-      this.midGroundGfx.fillStyle(pillarColor, isPeaceful ? 0.4 : 0.65);
-      this.midGroundGfx.fillRect(x, -200, 16, levelHeight + 400);
-
-      this.midGroundGfx.lineStyle(1.5, cableColor, isPeaceful ? 0.35 : 0.55);
-
-      const wire1 = new Phaser.Curves.QuadraticBezier(
-        new Phaser.Math.Vector2(x, 150),
-        new Phaser.Math.Vector2(x + 180, 260),
-        new Phaser.Math.Vector2(x + 360, 150)
-      );
-      wire1.draw(this.midGroundGfx);
-
-      const wire2 = new Phaser.Curves.QuadraticBezier(
-        new Phaser.Math.Vector2(x, 300),
-        new Phaser.Math.Vector2(x + 180, 390),
-        new Phaser.Math.Vector2(x + 360, 300)
-      );
-      wire2.draw(this.midGroundGfx);
-    }
+    this.midGroundRts = this.bakeStrips(scene, -10, 0.18, levelWidth, -200, levelHeight + 400, (g) => {
+      for (let x = 100; x < levelWidth; x += 360) {
+        g.fillStyle(pillarColor, isPeaceful ? 0.4 : 0.65);
+        g.fillRect(x, -200, 16, levelHeight + 400);
+        g.lineStyle(1.5, cableColor, isPeaceful ? 0.35 : 0.55);
+        new Phaser.Curves.QuadraticBezier(
+          new Phaser.Math.Vector2(x, 150), new Phaser.Math.Vector2(x + 180, 260), new Phaser.Math.Vector2(x + 360, 150),
+        ).draw(g);
+        new Phaser.Curves.QuadraticBezier(
+          new Phaser.Math.Vector2(x, 300), new Phaser.Math.Vector2(x + 180, 390), new Phaser.Math.Vector2(x + 360, 300),
+        ).draw(g);
+      }
+    });
 
     // 4. Parallax Support Layer B: Columns & supports
-    if (this.nearGroundGfx) this.nearGroundGfx.destroy();
-    this.nearGroundGfx = scene.add.graphics();
-    this.nearGroundGfx.setDepth(-8);
-    this.nearGroundGfx.setScrollFactor(0.36);
-
+    this.nearGroundRts.forEach((r) => r.destroy());
     const nearPillarColor = isPeaceful ? 0xb0bec5 : 0x10131d;
-
-    for (let x = 200; x < levelWidth; x += 400) {
-      this.nearGroundGfx.fillStyle(nearPillarColor, isPeaceful ? 0.5 : 0.85);
-      this.nearGroundGfx.fillRect(x, -200, 38, levelHeight + 400);
-      this.nearGroundGfx.fillRect(x - 80, 100, 198, 10);
-      this.nearGroundGfx.fillRect(x - 40, 420, 118, 10);
-
-      this.nearGroundGfx.lineStyle(2, nearPillarColor, isPeaceful ? 0.45 : 0.8);
-      const wire = new Phaser.Curves.QuadraticBezier(
-        new Phaser.Math.Vector2(x, 100),
-        new Phaser.Math.Vector2(x + 19, 130),
-        new Phaser.Math.Vector2(x + 38, 100)
-      );
-      wire.draw(this.nearGroundGfx);
-    }
+    this.nearGroundRts = this.bakeStrips(scene, -8, 0.36, levelWidth, -200, levelHeight + 400, (g) => {
+      for (let x = 200; x < levelWidth; x += 400) {
+        g.fillStyle(nearPillarColor, isPeaceful ? 0.5 : 0.85);
+        g.fillRect(x, -200, 38, levelHeight + 400);
+        g.fillRect(x - 80, 100, 198, 10);
+        g.fillRect(x - 40, 420, 118, 10);
+        g.lineStyle(2, nearPillarColor, isPeaceful ? 0.45 : 0.8);
+        new Phaser.Curves.QuadraticBezier(
+          new Phaser.Math.Vector2(x, 100), new Phaser.Math.Vector2(x + 19, 130), new Phaser.Math.Vector2(x + 38, 100),
+        ).draw(g);
+      }
+    });
 
     // 5. Hostile Reactor Overlay (throbbing red tint for diff 8..10)
     if (this.difficulty >= 8 && !isPeaceful) {

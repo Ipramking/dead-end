@@ -42,6 +42,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   private pauseOverlay!: PauseOverlay;
   private questionOverlay!: QuestionOverlay;
 
+  private fpsText?: Phaser.GameObjects.Text;
   private paused = false;
   private dying = false;
   private completing = false;
@@ -130,6 +131,12 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     cam.fadeIn(360, 9, 10, 15);
 
     this.hud = new Hud(this, game.health, levelNum);
+    // FPS readout — dev builds, or add ?fps=1 to the URL. Never ships otherwise.
+    if (import.meta.env.DEV || location.search.includes('fps')) {
+      this.fpsText = this.add.text(6, this.scale.height - 18, '', {
+        fontFamily: FONT.mono, fontSize: '12px', color: hex(COLOR.success),
+      }).setScrollFactor(0).setDepth(2000);
+    }
     this.toast = new Toast(this);
     this.deathOverlay = new DeathOverlay(this);
     this.pauseOverlay = new PauseOverlay(this);
@@ -218,6 +225,7 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
   }
 
   override update(time: number, delta: number): void {
+    if (this.fpsText) this.fpsText.setText(`${Math.round(this.game.loop.actualFps)} fps`);
     this.controls.update();
     this.level.update(time);
     this.player.syncView(delta);
