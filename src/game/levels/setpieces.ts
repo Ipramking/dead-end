@@ -99,6 +99,18 @@ export const SET_PIECES: Record<number, () => LevelData> = {
     b.fakePortal(30, 14);     // the obvious, inviting lie ahead
   }),
 
+  // 82 — "Patience": a platform sits perfectly still over the pit, looking like
+  // safe, stationary footing. The instant you land, it commits and slides you
+  // toward the wall — ride it, then bail onto the ledge before it pins you.
+  82: () => piece(82, 'Patience', 30, 17, 'it-was-never-still', (b) => {
+    b.solidRect(0, 6, 15, 16);
+    b.spawn(2, 14);
+    // Looks stationary… moves only once ridden, carrying you right.
+    b.dynamic({ type: 'mover', x: 8, y: 13, w: 3, h: 0.5, axis: 'x', range: 8, speed: 60, startWhen: 'ridden' });
+    b.solidRect(20, 29, 15, 16);
+    b.portal(26, 14);
+  }),
+
   // 95 — "The Escort": a moving platform ferries you across a pit — but it's
   // carrying you straight into a blade at the far end. It looks helpful. Jump
   // off onto the ledge BEFORE it reaches the blade.

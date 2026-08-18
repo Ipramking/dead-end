@@ -267,12 +267,21 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
       return;
     }
 
-    // Decoy exits: touching one just mutters at you (once each) — no progress.
+    // Decoy exits: early on they just mutter. Deep in (level ≥ 90) a decoy
+    // PUNISHES — touching it flings you back to the level's start (no heart
+    // lost; a pure setback, so it stays fair). The exit lies AND bites.
     const fake = this.level.fakePortalAt(this.player.body);
     if (fake >= 0 && !this.fakesTouched.has(fake)) {
       this.fakesTouched.add(fake);
-      getGame().speak('Not that one.');
-      if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.005);
+      if (getGame().save.get().currentLevel >= 90) {
+        const cp = this.level.respawnPoint();
+        this.player.respawn(cp.x, cp.y);
+        this.cameras.main.flash(220, 124, 40, 40);
+        getGame().speak('Wrong one. Back you go.');
+      } else {
+        getGame().speak('Not that one.');
+        if (getGame().save.get().settings.screenShake) this.cameras.main.shake(120, 0.005);
+      }
     }
 
     // Checkpoints: real ones move your respawn; decoys just lie.
