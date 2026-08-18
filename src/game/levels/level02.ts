@@ -30,8 +30,12 @@ solidRect(0, COLS - 1, 0, 1); // top boundary ceiling
 
 // ── 2. Chamber 1: Start Room (x = 0 to 24) ──
 solidRect(0, 24, 25, 29); // start room floor
-solidRect(0, 15, 16, 17); // separates spawn room from portal chamber above
-solidRect(12, 14, 10, 24); // blocks direct access to portal from spawn
+solidRect(0, 15, 16, 17); // ceiling over spawn — blocks the straight-up path to the portal
+// NOTE: a full-height wall used to sit here (x12–14, y10–24). It sealed the
+// start room — the only gravity pad is at x20, behind it, so the player had no
+// way out (the reachability oracle can't see this because it doesn't raycast).
+// It was redundant anyway: the portal is guarded by the ceiling above, not this
+// wall. Removed so the intended route (walk right → flip at the x20 pad) works.
 
 set(4, 24, 'P'); // Player spawn point
 set(4, 15, 'E'); // Final Exit Portal
