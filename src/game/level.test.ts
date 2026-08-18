@@ -4,6 +4,7 @@ import { Level } from './Level';
 import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
 import { LEVEL_04 } from './levels/level04';
+import { LEVEL_06 } from './levels/level06';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -37,6 +38,12 @@ describe('level parsing — trigger tiles', () => {
     const lvl = new Level(LEVEL_02);
     expect(lvl.gravityPads.length).toBe(2);
     expect(lvl.plates.length).toBe(0);
+  });
+
+  it('level 06 parses correctly with hidden spikes, wall spikes, and ceiling spikes', () => {
+    const lvl = new Level(LEVEL_06);
+    expect(lvl.hazards.length).toBe(25); // 25 hazards configured in LEVEL_06
+    expect(lvl.checkpoints.length).toBe(1);
   });
 });
 
