@@ -43,18 +43,29 @@ class TrapTellsSystem {
 
   private setupLevelPrototypeOverrides() {
     (Level.prototype as any).drawSolids = function(scene: Phaser.Scene) {
-      const g = scene.add.graphics();
-      g.setDepth(2);
       const TILE = 32;
       const self = this as any;
+      // Draw the detailed tile art ONCE into an offscreen Graphics, then bake it
+      // into static RenderTexture strips. Drawing ~12 vector ops per solid tile
+      // into a LIVE Graphics re-tessellates tens of thousands of ops every single
+      // frame (this was the 3fps killer on wide levels); a RenderTexture is a
+      // single textured quad. Strips stay ≤1920px to respect GPU texture limits.
+      const g = scene.make.graphics({ x: 0, y: 0 });
       for (let y = 0; y < self.rows; y++) {
         for (let x = 0; x < self.cols; x++) {
           if (!self.solid[y][x]) continue;
-          const px = x * TILE;
-          const py = y * TILE;
-          drawFuturisticPlatform(g, px, py, TILE, TILE, self.biome);
+          drawFuturisticPlatform(g, x * TILE, y * TILE, TILE, TILE, self.biome);
         }
       }
+      const stripCols = 60; // 60 × 32 = 1920px per strip
+      const h = self.rows * TILE;
+      for (let sx = 0; sx < self.cols; sx += stripCols) {
+        const sw = Math.min(stripCols, self.cols - sx) * TILE;
+        const worldX = sx * TILE;
+        const rt = scene.add.renderTexture(worldX, 0, sw, h).setOrigin(0, 0).setDepth(2);
+        rt.draw(g, -worldX, 0);
+      }
+      g.destroy();
     };
 
     (Level.prototype as any).update = function(tMs: number) {
