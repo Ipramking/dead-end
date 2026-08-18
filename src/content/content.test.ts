@@ -3,8 +3,9 @@ import { QUESTIONS, pickQuestion } from './questionPool';
 import { DIALOGUE, pickLine } from './dialoguePool';
 
 const VALID = new Set([
-  'none', 'heal', 'grant', 'hurt', 'reveal', 'reverse',
+  'none', 'heal', 'grant', 'grant_many', 'hurt', 'reveal', 'reverse',
   'hazards_add', 'hazards_clear', 'kill', 'skip',
+  'gravity_flip', 'moon', 'heavy', 'hide_exit',
 ]);
 
 describe('content pools — the game has a lot to say', () => {

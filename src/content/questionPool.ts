@@ -33,8 +33,25 @@ const SEE: EffectToken = 'reveal';
 const GR: EffectToken = 'grant';
 const KILL: EffectToken = 'kill';
 const SKIP: EffectToken = 'skip';
+const GRM: EffectToken = 'grant_many';     // +3 max hearts
+const GFLIP: EffectToken = 'gravity_flip'; // flip gravity for the level
+const MOON: EffectToken = 'moon';          // low gravity
+const HEAVY: EffectToken = 'heavy';        // heavy gravity
+const HIDE: EffectToken = 'hide_exit';     // vanish the portal
 
 const RAW: Array<Omit<QDef, 'id'>> = [
+  // ── MASSIVE consequences — the answer reshapes the whole level (§10, §11).
+  //    Both options do something big; neither tells you which (deterministic). ──
+  qm(45, 'WANT THE EASY WAY?', ['YES', MOON, 'Float, then.'], ['NO', GRM, 'Then take these.']),
+  qm(50, 'HEADS OR TAILS?', ['HEADS', GFLIP, 'Up is down now.'], ['TAILS', SEE]),
+  qm(55, 'SHOULD THE EXIT STAY WHERE IT IS?', ['LEAVE IT', N], ['MOVE IT', HIDE, 'Find it, then.']),
+  qm(48, 'FEELING STRONG?', ['VERY', HEAVY, 'Prove it.'], ['NOT REALLY', HEAL]),
+  qm(60, 'I CAN MAKE YOU STRONGER. INTERESTED?', ['YES', GRM, 'Earned.'], ['NO', ADD, 'Suit yourself.']),
+  qm(52, 'PICK A HAND.', ['LEFT', GFLIP], ['RIGHT', GRM, 'Lucky.']),
+  qm(66, 'THE FLOOR, OR THE CEILING?', ['FLOOR', N], ['CEILING', GFLIP, 'As you wish.']),
+  qm(58, 'CAN YOU STILL SEE THE EXIT?', ['YES', HIDE, 'Not anymore.'], ['NO', SEE, 'Here.']),
+  qm(70, 'LIGHTER, OR HEAVIER?', ['LIGHTER', MOON, 'Drift.'], ['HEAVIER', HEAVY, 'Sink.']),
+
   // ── trust / deception ─────────────────────────────────────
   q('DO YOU TRUST ME?', ['YES', REV, 'You shouldn\'t.'], ['NO', HEAL, 'Smart.']),
   q('DO YOU TRUST ME NOW?', ['YES', ADD, 'Still?'], ['NO', N, 'Good.']),
