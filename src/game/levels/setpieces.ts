@@ -78,6 +78,16 @@ export const SET_PIECES: Record<number, () => LevelData> = {
     b.portal(31, 14);
   }),
 
+  // 72 — "Backwards": you spawn facing a long, open, inviting path to the
+  // right that ends in a portal. That portal is a lie. The real exit is behind
+  // you, to the LEFT — the direction every instinct says is "done already".
+  72: () => piece(72, 'Backwards', 34, 17, 'the-exit-is-behind-you', (b) => {
+    b.solidRect(0, 33, 15, 16);
+    b.spawn(18, 14);
+    b.portal(3, 14);          // the real exit — behind you
+    b.fakePortal(30, 14);     // the obvious, inviting lie ahead
+  }),
+
   // 95 — "The Escort": a moving platform ferries you across a pit — but it's
   // carrying you straight into a blade at the far end. It looks helpful. Jump
   // off onto the ledge BEFORE it reaches the blade.
