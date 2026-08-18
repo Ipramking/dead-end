@@ -4,6 +4,11 @@ import { bus } from '../core/bus';
 import { COLOR, getPaletteColor } from '../core/theme';
 import { TILE } from '../core/constants';
 import { Level } from '../game/Level';
+import { LevelManager } from '../game/LevelManager';
+import { Hazard } from '../game/hazards';
+import { LEVEL_06 } from '../game/levels/level06';
+import { LEVEL_07 } from '../game/levels/level07';
+import { LEVEL_08 } from '../game/levels/level08';
 
 class TrapTellsSystem {
   constructor() {
@@ -42,6 +47,116 @@ class TrapTellsSystem {
   }
 
   private setupLevelPrototypeOverrides() {
+    // Hijack LevelManager dataFor to load custom Level 6 at runtime
+    const originalDataFor = LevelManager.prototype.dataFor;
+    LevelManager.prototype.dataFor = function(level: number) {
+      if (level === 6) {
+        return LEVEL_06;
+      }
+      if (level === 7) {
+        return LEVEL_07;
+      }
+      if (level === 8) {
+        return LEVEL_08;
+      }
+      return originalDataFor.call(this, level);
+    };
+
+    // Override Hazard syncView to support wall and ceiling spikes
+    (Hazard.prototype as any).syncView = function() {
+      const self = this as any;
+      const g = self.gfx;
+      if (!g) return;
+      g.clear();
+      if (!self.isVisible()) return;
+
+      const alpha = self.spec.harmless ? 0.72 : 1;
+
+      if (self.kind === 'crusher') {
+        g.fillStyle(0x2b2f3e, 1);
+        g.fillRect(self.x, self.y, self.w, self.h);
+        g.lineStyle(2, self.color, 0.9);
+        g.strokeRect(self.x, self.y, self.w, self.h);
+        g.fillStyle(self.color, 0.9);
+        const teeth = Math.max(2, Math.round(self.w / (32 / 2)));
+        const tw = self.w / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const bx = self.x + i * tw;
+          g.fillTriangle(bx, self.bottom, bx + tw / 2, self.bottom + 7, bx + tw, self.bottom);
+        }
+        return;
+      }
+
+      if (self.kind === 'shooter') {
+        const cx = self.x + self.w / 2;
+        const cy = self.y + self.h / 2;
+        g.fillStyle(0x2b2f3e, 1);
+        g.fillCircle(cx, cy, 6);
+        g.fillStyle(self.color, 0.9);
+        const dx = self.spec.dirX ?? -1;
+        const dy = self.spec.dirY ?? 0;
+        g.fillRect(cx + dx * 4 - 2, cy + dy * 4 - 2, 4, 4);
+        return;
+      }
+
+      if (self.kind === 'laser') {
+        const on = self.laserOn();
+        g.fillStyle(0x2b2f3e, 1);
+        g.fillRect(self.x - 1, self.y - 3, self.w + 2, 3);
+        g.fillRect(self.x - 1, self.bottom, self.w + 2, 3);
+        g.fillStyle(self.color, on ? 0.85 : 0.16);
+        g.fillRect(self.x, self.y, self.w, self.h);
+        if (on) {
+          g.fillStyle(0xffffff, 0.55);
+          const vertical = self.h >= self.w;
+          if (vertical) g.fillRect(self.x + self.w / 2 - 1, self.y, 2, self.h);
+          else g.fillRect(self.x, self.y + self.h / 2 - 1, self.w, 2);
+        }
+        return;
+      }
+
+      if (self.kind === 'spike') {
+        g.fillStyle(self.color, alpha);
+        const teeth = Math.max(1, Math.round(self.w / (32 / 3)));
+        const tw = self.w / teeth;
+        const th = self.h / teeth;
+        for (let i = 0; i < teeth; i++) {
+          if (self.spec.dirY === 1) {
+            // Ceiling spikes point DOWN
+            const bx = self.x + i * tw;
+            g.fillTriangle(bx, self.top, bx + tw / 2, self.bottom, bx + tw, self.top);
+          } else if (self.spec.dirX === 1) {
+            // Wall spikes point RIGHT
+            const by = self.y + i * th;
+            g.fillTriangle(self.left, by, self.right, by + th / 2, self.left, by + th);
+          } else if (self.spec.dirX === -1) {
+            // Wall spikes point LEFT
+            const by = self.y + i * th;
+            g.fillTriangle(self.right, by, self.left, by + th / 2, self.right, by + th);
+          } else {
+            // Default floor spikes point UP
+            const bx = self.x + i * tw;
+            g.fillTriangle(bx, self.bottom, bx + tw / 2, self.top, bx + tw, self.bottom);
+          }
+        }
+      } else if (self.kind === 'blade') {
+        const cx = self.x + self.w / 2;
+        const cy = self.y + self.h / 2;
+        const r = Math.min(self.w, self.h) / 2;
+        g.fillStyle(self.color, alpha);
+        for (let k = 0; k < 4; k++) {
+          const a = self.angle + (k * Math.PI) / 2;
+          g.fillTriangle(
+            cx + Math.cos(a) * r, cy + Math.sin(a) * r,
+            cx + Math.cos(a + 0.4) * r * 0.35, cy + Math.sin(a + 0.4) * r * 0.35,
+            cx + Math.cos(a - 0.4) * r * 0.35, cy + Math.sin(a - 0.4) * r * 0.35,
+          );
+        }
+        g.fillStyle(0x151822, 1);
+        g.fillCircle(cx, cy, r * 0.25);
+      }
+    };
+
     (Level.prototype as any).drawSolids = function(scene: Phaser.Scene) {
       const g = scene.add.graphics();
       g.setDepth(2);

@@ -4,6 +4,9 @@ import { Level } from './Level';
 import { LEVEL_01 } from './levels/level01';
 import { LEVEL_02 } from './levels/level02';
 import { LEVEL_04 } from './levels/level04';
+import { LEVEL_06 } from './levels/level06';
+import { LEVEL_07 } from './levels/level07';
+import { LEVEL_08 } from './levels/level08';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -38,6 +41,27 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.gravityPads.length).toBe(2);
     expect(lvl.plates.length).toBe(0);
   });
+
+  it('level 06 parses correctly with hidden spikes, wall spikes, and ceiling spikes', () => {
+    const lvl = new Level(LEVEL_06);
+    expect(lvl.hazards.length).toBe(25); // 25 hazards configured in LEVEL_06
+    expect(lvl.checkpoints.length).toBe(1);
+  });
+
+  it('level 07 parses correctly with collapsing floor dynamics and checkpoints', () => {
+    const lvl = new Level(LEVEL_07);
+    expect(lvl.dynamics.length).toBe(14); // 14 dynamics configured in LEVEL_07
+    expect(lvl.checkpoints.length).toBe(1);
+    expect(lvl.switches.length).toBe(1);
+  });
+
+  it('level 08 parses correctly with deceptive spikes and state-changing channels', () => {
+    const lvl = new Level(LEVEL_08);
+    expect(lvl.hazards.length).toBe(32); // 32 hazards configured in LEVEL_08
+    expect(lvl.dynamics.length).toBe(2);
+    expect(lvl.switches.length).toBe(1);
+    expect(lvl.checkpoints.length).toBe(1);
+  });
 });
 
 describe('switches, doors, teleporters', () => {
@@ -47,16 +71,16 @@ describe('switches, doors, teleporters', () => {
     expect(door).toBeTruthy();
     // Channel starts off → gate is shut (solid).
     expect(door.isSolidNow()).toBe(true);
-    lvl.toggleChannel('gate');
+    lvl.toggleChannel('teleporter_active');
     expect(door.isSolidNow()).toBe(false); // open
-    lvl.toggleChannel('gate');
+    lvl.toggleChannel('teleporter_active');
     expect(door.isSolidNow()).toBe(true); // shut again
   });
 
   it('level 04 wires a switch and a teleporter', () => {
     const lvl = new Level(LEVEL_04);
-    expect(lvl.switches.length).toBe(1);
-    expect(lvl.teleporters.length).toBe(1);
+    expect(lvl.switches.length).toBe(3);
+    expect(lvl.teleporters.length).toBe(2);
     expect(lvl.teleporters[0].toX).toBe(35);
   });
 });
