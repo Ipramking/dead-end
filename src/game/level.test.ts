@@ -33,10 +33,10 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.plates.length).toBe(0);
   });
 
-  it('level 02 exposes two gravity pads (a flip puzzle)', () => {
+  it('level 02 exposes gravity pads and plates (a flip puzzle)', () => {
     const lvl = new Level(LEVEL_02);
-    expect(lvl.gravityPads.length).toBe(2);
-    expect(lvl.plates.length).toBe(0);
+    expect(lvl.gravityPads.length).toBe(12);
+    expect(lvl.plates.length).toBe(1);
   });
 });
 
