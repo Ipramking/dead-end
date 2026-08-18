@@ -78,6 +78,17 @@ export const SET_PIECES: Record<number, () => LevelData> = {
     b.portal(31, 14);
   }),
 
+  // 63 — "Comfortable": a long, ordinary floor. You walk. Nothing happens. You
+  // relax… then a stretch of floor that looks identical to the rest isn't there
+  // at all, and you drop. Learn where it opens and jump it.
+  63: () => piece(63, 'Comfortable', 30, 17, 'the-floor-opens', (b) => {
+    b.solidRect(0, 15, 15, 16);   // real floor — walk it comfortably
+    b.dynamic({ type: 'fake', x: 16, y: 15, w: 3, h: 0.5 }); // looks identical… isn't there
+    b.solidRect(19, 29, 15, 16);  // real floor resumes
+    b.spawn(2, 14);
+    b.portal(26, 14);
+  }),
+
   // 72 — "Backwards": you spawn facing a long, open, inviting path to the
   // right that ends in a portal. That portal is a lie. The real exit is behind
   // you, to the LEFT — the direction every instinct says is "done already".
