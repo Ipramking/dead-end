@@ -142,10 +142,13 @@ export function buildLevel(n: number): LevelData {
       decorate(b, plan, x, y, rng);
     }
 
-    // Optional one-way ledge above the path — a bonus higher route you can
-    // jump up through (never blocks the guaranteed spine).
-    if (!peaceful && plan.mechanics.oneway && y > 5 && rng() < 0.05) {
-      b.dynamic({ type: 'oneway', x: x - 1, y: y - 3, w: 3, h: 0.5 });
+    // Optional ledge above the path. Usually a real one-way bonus route — but
+    // sometimes an identical-looking FAKE that drops you back onto the path
+    // (harmless, since the spine is right below; it just teaches "not every
+    // ledge is real"). Deception in the generated terrain, not just set-pieces.
+    if (!peaceful && plan.mechanics.oneway && y > 5 && rng() < 0.06) {
+      const lie = plan.mechanics.fakes && rng() < 0.4;
+      b.dynamic({ type: lie ? 'fake' : 'oneway', x: x - 1, y: y - 3, w: 3, h: 0.5 });
     }
   }
 
@@ -358,18 +361,25 @@ function signatureTile(
   return null;
 }
 
-/** Optionally ferry / bridge a gap (moving platform or invisible bridge). */
+/** Optionally ferry / bridge a gap (moving platform or invisible bridge) — or
+ *  span it with a LIE. Every gap here is jumpable on its own, so a fake bridge
+ *  is pure bait: step on it expecting footing and you drop through (§4). The
+ *  reachability oracle never stamps a fake, so the real jump route always
+ *  validates. */
 function bridgeGap(b: GridBuilder, plan: LevelPlan, mx: number, y: number, gap: number, rng: () => number): void {
   if (gap < 2) return;
   const r = rng();
-  if (plan.mechanics.movers && r < 0.35) {
+  if (plan.mechanics.movers && r < 0.30) {
     b.dynamic({ type: 'mover', x: mx, y: y + 1, w: 2, h: 0.5, axis: 'x', range: gap, speed: 70 });
-  } else if (plan.mechanics.falling && r < 0.6) {
+  } else if (plan.mechanics.falling && r < 0.52) {
     // A crumbling bridge — cross before it drops (the gap is jumpable anyway).
     b.dynamic({ type: 'falling', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5, breakDelay: 0.5, respawn: 2 });
-  } else if (plan.mechanics.invisible && r < 0.75) {
+  } else if (plan.mechanics.invisible && r < 0.68) {
     // An invisible bridge — the gap is crossable if you dare walk it (§4).
     b.dynamic({ type: 'ghost', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5 });
+  } else if (plan.mechanics.fakes && r < 0.86) {
+    // A FAKE bridge — looks like solid footing across the gap, isn't. Jump it.
+    b.dynamic({ type: 'fake', x: mx - 1, y: y + 1, w: gap + 1, h: 0.5 });
   }
 }
 
