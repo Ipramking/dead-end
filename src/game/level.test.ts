@@ -42,17 +42,17 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.plates.length).toBe(0);
   });
 
-  it('level 06 parses correctly with hidden spikes, wall spikes, and ceiling spikes', () => {
+  it('level 06 parses its hidden-spike vocabulary (rebuilt, verified beatable)', () => {
     const lvl = new Level(LEVEL_06);
-    expect(lvl.hazards.length).toBe(25); // 25 hazards configured in LEVEL_06
+    expect(lvl.hazards.length).toBe(15);
     expect(lvl.checkpoints.length).toBe(1);
   });
 
-  it('level 07 parses correctly with collapsing floor dynamics and checkpoints', () => {
+  it('level 07 parses its floor-lies dynamics (fake / falling / vanish)', () => {
     const lvl = new Level(LEVEL_07);
-    expect(lvl.dynamics.length).toBe(14); // 14 dynamics configured in LEVEL_07
+    expect(lvl.dynamics.length).toBe(3);
+    expect(lvl.dynamics.map((d) => d.type).sort()).toEqual(['fake', 'falling', 'vanish']);
     expect(lvl.checkpoints.length).toBe(1);
-    expect(lvl.switches.length).toBe(1);
   });
 
   it('level 08 parses correctly with deceptive spikes and state-changing channels', () => {
