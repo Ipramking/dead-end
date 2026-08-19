@@ -5,6 +5,7 @@ import { COLOR, getPaletteColor } from '../core/theme';
 import { TILE } from '../core/constants';
 import { Level } from '../game/Level';
 import { Hazard } from '../game/hazards';
+import { DynamicObject } from '../game/dynamics';
 
 class TrapTellsSystem {
   constructor() {
@@ -43,8 +44,63 @@ class TrapTellsSystem {
   }
 
   private setupLevelPrototypeOverrides() {
-    // Levels 6–8 are wired into the registry (registry.ts) so the build
+    // Levels 6–12 are wired into the registry (registry.ts) so the build
     // validator checks them too — no runtime dataFor override needed here.
+
+    // ── Level 12 mechanics ──
+    // (a) Movers that wait for a JUMP nearby or the player's APPROACH before
+    //     committing to move. The engine gates them (dynamics.ts startGated);
+    //     here we flip `started` when the trigger condition is met.
+    const originalDynUpdate = DynamicObject.prototype.update;
+    DynamicObject.prototype.update = function (dt: number) {
+      const self = this as any;
+      const activeScene = getGame()?.activeScene as any;
+      const player = activeScene?.player;
+      if (player && !player.dead && !self.started) {
+        const cx = self.x + self.w / 2;
+        if (self.spec?.startWhen === 'jump') {
+          const dist = Phaser.Math.Distance.Between(player.x, player.y, cx, self.y + self.h / 2);
+          if (player.state === 'jump' && dist < 120) self.started = true;
+        } else if (self.spec?.startWhen === 'proximity') {
+          if (Math.abs(player.x - cx) < 100) self.started = true;
+        }
+      }
+      originalDynUpdate.call(this, dt);
+    };
+
+    // (b) Rolling spikes that CHASE the player's recorded trail (with a delay)
+    //     and/or GROW over time. GameScene already records the trail.
+    const originalHazUpdate = Hazard.prototype.update;
+    (Hazard.prototype as any).update = function (dt: number, body: any) {
+      const self = this as any;
+      const rec = (getGame()?.activeScene as any)?.recording;
+      if (self.spec?.chasing && rec && rec.length > 0) {
+        const targetIdx = rec.length - 1 - (self.spec.chaseDelay ?? 60);
+        if (targetIdx >= 0) {
+          const target = rec[targetIdx];
+          self.x = target.x - self.w / 2;
+          self.y = target.y - self.h / 2;
+        }
+      }
+      if (self.spec?.growing) {
+        const startSize = (self.spec.w ?? 1.2) * TILE;
+        const size = Math.min(startSize * 2.2, startSize + self.t * (TILE * 0.4));
+        self.w = size;
+        self.h = size;
+      }
+      originalHazUpdate.call(this, dt, body);
+    };
+
+    // (c) Silent teleporters (the portal network) must not draw their own portal
+    //     visual — a co-located fakePortal supplies the decoy look instead.
+    const originalDrawTeleporters = (Level.prototype as any).drawTeleporters;
+    (Level.prototype as any).drawTeleporters = function (scene: any) {
+      const self = this as any;
+      const all = self.teleporters;
+      self.teleporters = all.filter((t: any) => !t?.silent && !t?.spec?.silent);
+      originalDrawTeleporters.call(this, scene);
+      self.teleporters = all;
+    };
 
     // Override Hazard syncView to support wall and ceiling spikes
     (Hazard.prototype as any).syncView = function() {

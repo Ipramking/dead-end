@@ -34,12 +34,18 @@ export function stampDynamics(data: LevelData): string[] {
     const y = Math.round(d.y);
     const w = Math.max(1, Math.round(d.w ?? 3));
     if (d.type === 'mover' && (d.axis ?? 'x') === 'x') {
-      const span = w + Math.round(d.range ?? 0);
-      for (let i = 0; i <= span; i++) stamp(Math.round(d.x) + i, y);
-    } else if (d.type === 'mover') {
-      // Vertical elevator: footing exists along its whole travel column.
+      // Footing paves the whole travel corridor — range may be negative (moves left).
       const range = Math.round(d.range ?? 0);
-      for (let j = 0; j <= range; j++) for (let i = 0; i < w; i++) stamp(Math.round(d.x) + i, y + j);
+      const x0 = Math.round(d.x) + Math.min(0, range);
+      const x1 = Math.round(d.x) + Math.max(0, range) + (w - 1);
+      for (let i = x0; i <= x1; i++) stamp(i, y);
+    } else if (d.type === 'mover') {
+      // Vertical elevator: footing exists along its whole travel column
+      // (range may be negative — travels upward from its base).
+      const range = Math.round(d.range ?? 0);
+      const y0 = y + Math.min(0, range);
+      const y1 = y + Math.max(0, range);
+      for (let j = y0; j <= y1; j++) for (let i = 0; i < w; i++) stamp(Math.round(d.x) + i, j);
     } else {
       // oneway / falling / breakable / vanish / ghost / door: solid footing.
       for (let i = 0; i < w; i++) stamp(Math.round(d.x) + i, y);

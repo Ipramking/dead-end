@@ -37,8 +37,10 @@ export interface DynamicSpec {
   /** Speed in px/s. */
   speed?: number;
   /** 'ridden': the mover stays perfectly still until the player LANDS on it,
-   *  then it starts carrying them (deception — it looks stationary). */
-  startWhen?: 'ridden';
+   *  then it starts carrying them (deception — it looks stationary).
+   *  'jump' / 'proximity': it waits until the player jumps near it / approaches,
+   *  then commits to moving (the trigger is applied by TrapTellsSystem). */
+  startWhen?: 'ridden' | 'jump' | 'proximity';
   // vanish (seconds)
   onTime?: number;
   offTime?: number;
@@ -91,6 +93,7 @@ export class DynamicObject {
   private readonly range: number;
   private readonly speed: number;
   private readonly startRidden: boolean; // stays still until first ridden
+  private readonly startGated: boolean;  // ridden | jump | proximity — waits until triggered
   private started = false;
   private mt = 0; // mover clock — only advances once moving
 
@@ -132,6 +135,7 @@ export class DynamicObject {
 
     this.axis = spec.axis ?? 'x';
     this.startRidden = spec.startWhen === 'ridden';
+    this.startGated = spec.startWhen === 'ridden' || spec.startWhen === 'jump' || spec.startWhen === 'proximity';
     this.range = (spec.range ?? 3) * TILE;
     this.speed = spec.speed ?? 90;
 
@@ -200,9 +204,13 @@ export class DynamicObject {
       if (this.startRidden && !this.started) {
         if (this.stoodThisStep) this.started = true;
       }
-      if (!this.startRidden || this.started) this.mt += dt;
+      // 'jump'/'proximity' movers are gated too, but their trigger is set
+      // externally (TrapTellsSystem flips `started`); a ridden mover sets it
+      // above. Until a gated mover is started, its clock is frozen.
+      if (!this.startGated || this.started) this.mt += dt;
       // Smooth ping-pong along one axis, driven by the mover's own clock.
-      const period = (this.range * 2) / this.speed; // seconds for a full round trip
+      // abs(range) so a negative range simply flips the direction of travel.
+      const period = (Math.abs(this.range) * 2) / this.speed; // seconds for a full round trip
       const phase = period > 0 ? (this.mt % period) / period : 0; // 0..1
       const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2; // 0→1→0
       const offset = tri * this.range;
