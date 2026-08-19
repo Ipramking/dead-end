@@ -86,11 +86,13 @@ solidRect(74, 77, 21, 21);      // C5 stand 20
 solidRect(70, 73, 19, 19);      // C6 stand 18
 solidRect(74, 77, 17, 17);      // C7 stand 16
 solidRect(70, 73, 15, 15);      // C8 stand 14
-// Disappearing staircase — falling steps (up 2 each), erasing behind you:
-dynamics.push({ type: 'falling', x: 74, y: 13, w: 4, h: 1, breakDelay: 0.8, respawn: 2.5 }); // stand 12
-dynamics.push({ type: 'falling', x: 70, y: 11, w: 4, h: 1, breakDelay: 0.8, respawn: 2.5 }); // stand 10
-dynamics.push({ type: 'falling', x: 74, y: 9,  w: 4, h: 1, breakDelay: 0.8, respawn: 2.5 }); // stand 8
-dynamics.push({ type: 'falling', x: 70, y: 7,  w: 4, h: 1, breakDelay: 0.8, respawn: 2.5 }); // stand 6
+// Disappearing staircase — the LOWER two steps erase behind you (with generous
+// time), but the TOP two are SOLID so the final approach to the exit is untimed
+// and always climbable (you can no longer get dropped right below the portal):
+dynamics.push({ type: 'falling', x: 74, y: 13, w: 4, h: 1, breakDelay: 1.6, respawn: 1.4 }); // stand 12 (disappears behind you)
+dynamics.push({ type: 'falling', x: 70, y: 11, w: 4, h: 1, breakDelay: 1.6, respawn: 1.4 }); // stand 10 (disappears behind you)
+solidRect(74, 77, 9, 9);  // stand 8  — SOLID
+solidRect(70, 73, 7, 7);  // stand 6  — SOLID (last hop to the landing is safe)
 // TOP landing to the RIGHT of the climb, reached up-right from fall-step 4
 // (x70–73) — so you land on its edge, never trapped under it.
 solidRect(74, 80, 5, 6);        // TOP landing (stand 4)
