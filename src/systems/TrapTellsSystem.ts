@@ -15,6 +15,7 @@ import { LEVEL_11 } from '../game/levels/level11';
 import { LEVEL_12 } from '../game/levels/level12';
 import { LEVEL_13 } from '../game/levels/level13';
 import { LEVEL_14 } from '../game/levels/level14';
+import { LEVEL_15 } from '../game/levels/level15';
 import { DynamicObject } from '../game/dynamics';
 
 class TrapTellsSystem {
@@ -24,6 +25,13 @@ class TrapTellsSystem {
       if (scene) {
         scene.reachedMidpoint = false;
         scene.worldChanged = false;
+        scene.reactOffset = 0;
+        scene.lastPlayerX = 0;
+        scene.chaseTriggered = false;
+        if (scene.level) {
+          scene.level.setChannel('safeRoomTrigger', false);
+          scene.level.setChannel('chaseTrigger', false);
+        }
       }
       this.initTells();
     });
@@ -89,6 +97,9 @@ class TrapTellsSystem {
       if (level === 14) {
         return LEVEL_14;
       }
+      if (level === 15) {
+        return LEVEL_15;
+      }
       return originalDataFor.call(this, level);
     };
 
@@ -110,6 +121,60 @@ class TrapTellsSystem {
         if (p.x < 15 * 32 && activeScene.reachedMidpoint) {
           activeScene.worldChanged = true;
         }
+      }
+
+      // Track Level 15 player position to toggle triggers
+      if (activeScene && activeScene.player && game?.save?.get()?.currentLevel === 15) {
+        const p = activeScene.player;
+        if (p.x > 120 * 32 && activeScene.level) {
+          activeScene.level.setChannel('safeRoomTrigger', true);
+        }
+        if (p.x > 282 * 32 && activeScene.level) {
+          activeScene.level.setChannel('chaseTrigger', true);
+          activeScene.chaseTriggered = true;
+        }
+      }
+
+      if (self.spec.reactPlayer && player && !player.dead) {
+        self.prevX = self.x;
+        self.prevY = self.y;
+        if (self.stoodThisStep) {
+          if (player.body.vel.x > 10) {
+            self.reactOffset = Math.min(self.range, (self.reactOffset ?? 0) + dt * self.speed);
+          } else if (player.body.vel.x < -10) {
+            self.reactOffset = Math.max(-self.range, (self.reactOffset ?? 0) - dt * self.speed);
+          }
+        }
+        self.x = self.baseX + (self.reactOffset ?? 0);
+        self.stoodThisStep = false;
+        return;
+      }
+
+      if (self.spec.followPlayer && player && !player.dead) {
+        self.prevX = self.x;
+        self.prevY = self.y;
+        const isJumping = !player.onGround || player.body.vel.y < -50;
+        if (isJumping) {
+          self.jumpedFollow = true;
+        }
+        if (self.jumpedFollow) {
+          const targetX = self.baseX - 4 * 32;
+          const dx = targetX - self.x;
+          const step = 200 * dt;
+          if (Math.abs(dx) <= step) {
+            self.x = targetX;
+          } else {
+            self.x += Math.sign(dx) * step;
+          }
+          if (player.onGround) {
+            self.jumpedFollow = false;
+          }
+        } else {
+          const targetX = player.x - self.w / 2;
+          self.x = Phaser.Math.Clamp(targetX, self.baseX - self.range, self.baseX + self.range);
+        }
+        self.stoodThisStep = false;
+        return;
       }
 
       if (self.spec.worldTriggered) {
@@ -202,6 +267,69 @@ class TrapTellsSystem {
         self.w = currentSize;
         self.h = currentSize;
       }
+
+      // Level 15: movesLanes hazard
+      if (self.spec.movesLanes) {
+        self.t = (self.t ?? 0) + dt;
+        const rx = 4 * 32;
+        const ry = 3 * 32;
+        const speed = 100;
+        const px = (self.t * speed) % (rx * 2);
+        const py = (self.t * speed * 1.5) % (ry * 2);
+        self.x = self.baseX + (px < rx ? px : rx * 2 - px);
+        self.y = self.baseY + (py < ry ? py : ry * 2 - py);
+        self.angle = (self.angle ?? 0) + dt * 300;
+      }
+
+      // Level 15: chasePlayer hazard
+      if (self.spec.chasePlayer && activeScene?.player) {
+        const player = activeScene.player;
+        const dx = player.body.centerX - (self.x + self.w/2);
+        const dy = player.body.centerY - (self.y + self.h/2);
+        const dist = Math.hypot(dx, dy);
+        if (dist > 5) {
+          const speed = self.spec.speed ?? 120;
+          self.x += (dx / dist) * speed * dt;
+          self.y += (dy / dist) * speed * dt;
+        }
+        self.angle = (self.angle ?? 0) + dt * 300;
+      }
+
+      // Level 15: growingBlade hazard
+      if (self.spec.growingBlade) {
+        self.t = (self.t ?? 0) + dt;
+        const startSize = 1.2 * 32;
+        const period = 5;
+        const phase = (self.t % period) / period;
+        const factor = 1 + (phase < 0.5 ? phase * 2 : 2 - phase * 2) * 1.5;
+        self.w = startSize * factor;
+        self.h = startSize * factor;
+        const range = 6 * 32;
+        const mPhase = (self.t % 4) / 4;
+        const mTri = mPhase < 0.5 ? mPhase * 2 : 2 - mPhase * 2;
+        self.x = self.baseX + mTri * range;
+        self.angle = (self.angle ?? 0) + dt * 300;
+      }
+
+      // Level 15: chaseTriggered hazard
+      if (self.spec.chaseTriggered && activeScene) {
+        if (activeScene.level?.channels?.['chaseTrigger'] === true && activeScene.player) {
+          const player = activeScene.player;
+          const dx = player.body.centerX - (self.x + self.w/2);
+          const dy = player.body.centerY - (self.y + self.h/2);
+          const dist = Math.hypot(dx, dy);
+          if (dist > 5) {
+            const speed = self.spec.speed ?? 125;
+            self.x += (dx / dist) * speed * dt;
+            self.y += (dy / dist) * speed * dt;
+          }
+          self.angle = (self.angle ?? 0) + dt * 300;
+        } else {
+          self.x = self.baseX;
+          self.y = self.baseY;
+        }
+      }
+
       originalHazUpdate.call(this, dt, body);
     };
 
@@ -214,6 +342,64 @@ class TrapTellsSystem {
       self.teleporters = filtered;
       originalDrawTeleporters.call(this, scene);
       self.teleporters = orig;
+    };
+
+    // Override Level.prototype.drawSolids to draw fake wall characters 'F' identically to real solids
+    const originalDrawSolids = (Level.prototype as any).drawSolids;
+    (Level.prototype as any).drawSolids = function(scene: any) {
+      originalDrawSolids.call(this, scene);
+      const self = this as any;
+      if (!self.data?.grid) return;
+      const g = scene.add.graphics();
+      g.setDepth(2);
+      const TILE = 32;
+      for (let y = 0; y < self.rows; y++) {
+        const row = self.data.grid[y];
+        for (let x = 0; x < self.cols; x++) {
+          const ch = row?.[x];
+          if (ch === 'F') {
+            const px = x * TILE;
+            const py = y * TILE;
+            g.fillStyle(self.biome.platformFill, 1);
+            g.fillRect(px, py, TILE, TILE);
+            g.fillStyle(self.biome.platformShadow, 1);
+            g.fillRect(px, py + TILE - 6, TILE, 6);
+            const above = self.data.grid[y - 1]?.[x];
+            if (above !== '#' && above !== 'F') {
+              g.fillStyle(self.biome.platformTop, 1);
+              g.fillRect(px, py, TILE, 6);
+            }
+          }
+        }
+      }
+    };
+
+    // Override DynamicObject.prototype.syncView to support vibrating deceptive platforms
+    const originalDynSyncView = DynamicObject.prototype.syncView;
+    DynamicObject.prototype.syncView = function() {
+      const self = this as any;
+      if (self.type === 'falling' && self.spec.deceptive) {
+        const g = self.gfx;
+        if (!g) return;
+        g.clear();
+        if (self.fallOffset > 32 * 3) return; // gone
+        
+        let drawX = self.x;
+        let drawY = self.y;
+        if (self.breakTimer > 0 && !self.fell) {
+          drawX += Math.sin(self.t * 80) * 1.5;
+        }
+        
+        const a = self.fell ? 0.6 : 1;
+        const fill = self.platformFill();
+        const top = self.platformTop();
+        g.fillStyle(fill, a);
+        g.fillRoundedRect(drawX, drawY, self.w, self.h, 5);
+        g.fillStyle(top, 0.9 * a);
+        g.fillRoundedRect(drawX, drawY, self.w, Math.min(6, self.h), 4);
+        return;
+      }
+      originalDynSyncView.call(this);
     };
 
     // Override Hazard syncView to support wall and ceiling spikes

@@ -13,6 +13,7 @@ import { LEVEL_11 } from './levels/level11';
 import { LEVEL_12 } from './levels/level12';
 import { LEVEL_13 } from './levels/level13';
 import { LEVEL_14 } from './levels/level14';
+import { LEVEL_15 } from './levels/level15';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -115,6 +116,14 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.dynamics.length).toBe(13);
     expect(lvl.teleporters.length).toBe(5);
     expect(lvl.checkpoints.length).toBe(1);
+  });
+
+  it('level 15 parses correctly with deceptive terrain, portals, and hazards', () => {
+    const lvl = new Level(LEVEL_15);
+    expect(lvl.hazards.length).toBe(16);
+    expect(lvl.dynamics.length).toBe(17);
+    expect(lvl.teleporters.length).toBe(3);
+    expect(lvl.checkpoints.length).toBe(3);
   });
 });
 
