@@ -16,6 +16,7 @@ import { LEVEL_06 } from './levels/level06';
 import { LEVEL_07 } from './levels/level07';
 import { LEVEL_08 } from './levels/level08';
 import { LEVEL_09 } from './levels/level09';
+import { LEVEL_10 } from './levels/level10';
 import { TUTORIALS } from './levels/tutorials';
 import { SET_PIECES } from './levels/setpieces';
 import { buildLevel, TOTAL_LEVELS } from './composer';
@@ -25,8 +26,8 @@ export { TOTAL_LEVELS };
 /** Hand-authored levels 1–29 (1–8 as files, 9–29 in tutorials.ts). Beyond
  *  these the composer takes over at 30+. Files override the first tutorials. */
 export const REGISTRY: LevelData[] = [
-  LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07, LEVEL_08, LEVEL_09,
-  ...TUTORIALS.slice(4),
+  LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07, LEVEL_08, LEVEL_09, LEVEL_10,
+  ...TUTORIALS.slice(5),
 ];
 
 /** Data for a 1-based level number: a tutorial from the registry, else the
