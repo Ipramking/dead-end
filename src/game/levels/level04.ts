@@ -73,8 +73,12 @@ solidRect(43, 46, 15, 15); // Platform V2 (stands on y=14)
 solidRect(38, 41, 12, 12); // Platform V3 (stands on y=11)
 solidRect(43, 46, 9, 9); // Platform V4 (stands on y=8)
 
-solidRect(33, 44, 5, 5); // top climb ledge (stands on y=4)
-set(35, 4, 'T'); // Switch 2 (channel: upper_state)
+// Top climb ledge lowered one tile (stand 5 instead of 4) so the last hop from
+// V4 (stand 8) is a normal up-3 — matching every other step of this staircase —
+// instead of the old impossible up-4. Only this ledge + its switch moved down 1;
+// the switch/door puzzle is unchanged.
+solidRect(33, 44, 6, 6); // top climb ledge (stands on y=5)
+set(35, 5, 'T'); // Switch 2 (channel: upper_state)
 
 // ── 5. Hidden Route & Switch 3 ──
 solidRect(2, 2, 11, 11); // left vertical shaft base floor
