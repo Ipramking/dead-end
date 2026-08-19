@@ -10,6 +10,17 @@ import { DynamicObject } from '../game/dynamics';
 class TrapTellsSystem {
   constructor() {
     bus.on('level:start', () => {
+      // Reset per-attempt reactive-level state (Levels 14/15 triggers).
+      const scene = getGame().activeScene as any;
+      if (scene) {
+        scene.reachedMidpoint = false;
+        scene.worldChanged = false;
+        scene.chaseTriggered = false;
+        if (scene.level) {
+          scene.level.setChannel('safeRoomTrigger', false);
+          scene.level.setChannel('chaseTrigger', false);
+        }
+      }
       this.initTells();
     });
 
@@ -47,46 +58,151 @@ class TrapTellsSystem {
     // Levels 6–12 are wired into the registry (registry.ts) so the build
     // validator checks them too — no runtime dataFor override needed here.
 
-    // ── Level 12 mechanics ──
-    // (a) Movers that wait for a JUMP nearby or the player's APPROACH before
-    //     committing to move. The engine gates them (dynamics.ts startGated);
-    //     here we flip `started` when the trigger condition is met.
+    // ── Mechanic overrides for Levels 12–15 ──
+    // (a) DynamicObject.update: jump/proximity/channel/world-triggered gating,
+    //     player-reactive & player-following platforms, and squish-crush death.
     const originalDynUpdate = DynamicObject.prototype.update;
     DynamicObject.prototype.update = function (dt: number) {
       const self = this as any;
-      const activeScene = getGame()?.activeScene as any;
+      const game = getGame();
+      const activeScene = game?.activeScene as any;
       const player = activeScene?.player;
-      if (player && !player.dead && !self.started) {
-        const cx = self.x + self.w / 2;
-        if (self.spec?.startWhen === 'jump') {
-          const dist = Phaser.Math.Distance.Between(player.x, player.y, cx, self.y + self.h / 2);
-          if (player.state === 'jump' && dist < 120) self.started = true;
-        } else if (self.spec?.startWhen === 'proximity') {
-          if (Math.abs(player.x - cx) < 100) self.started = true;
+
+      // Level 14: crossing the midpoint then returning rearranges the start room.
+      if (activeScene && player && game?.save?.get()?.currentLevel === 14) {
+        if (player.x > 50 * TILE) activeScene.reachedMidpoint = true;
+        if (player.x < 15 * TILE && activeScene.reachedMidpoint) activeScene.worldChanged = true;
+      }
+      // Level 15: positional trigger channels.
+      if (activeScene && player && game?.save?.get()?.currentLevel === 15 && activeScene.level) {
+        if (player.x > 120 * TILE) activeScene.level.setChannel('safeRoomTrigger', true);
+        if (player.x > 282 * TILE) { activeScene.level.setChannel('chaseTrigger', true); activeScene.chaseTriggered = true; }
+      }
+
+      // Platform that slides the way you run while stood on it.
+      if (self.spec?.reactPlayer && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (self.stoodThisStep) {
+          if (player.body.vel.x > 10) self.reactOffset = Math.min(self.range, (self.reactOffset ?? 0) + dt * self.speed);
+          else if (player.body.vel.x < -10) self.reactOffset = Math.max(-self.range, (self.reactOffset ?? 0) - dt * self.speed);
+        }
+        self.x = self.baseX + (self.reactOffset ?? 0);
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // Platform that follows the player (darting 4 tiles left when they jump).
+      if (self.spec?.followPlayer && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (!player.body.onGround || player.body.vel.y < -50) self.jumpedFollow = true;
+        if (self.jumpedFollow) {
+          const targetX = self.baseX - 4 * TILE;
+          const step = 200 * dt;
+          const dx = targetX - self.x;
+          self.x = Math.abs(dx) <= step ? targetX : self.x + Math.sign(dx) * step;
+          if (player.body.onGround) self.jumpedFollow = false;
+        } else {
+          self.x = Phaser.Math.Clamp(player.x - self.w / 2, self.baseX - self.range, self.baseX + self.range);
+        }
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // World-triggered mover: frozen until Level 14's world flips.
+      if (self.spec?.worldTriggered) {
+        if (activeScene?.worldChanged) { self.started = true; }
+        else {
+          self.started = false; self.x = self.baseX; self.y = self.baseY;
+          self.prevX = self.baseX; self.prevY = self.baseY; self.mt = 0;
+          originalDynUpdate.call(this, dt); return;
+        }
+      }
+
+      // Switch-gated mover: only moves while its channel matches openWhen.
+      if (self.type === 'mover' && self.spec?.channel) {
+        const active = self.channels?.[self.spec.channel] === true;
+        if (active !== (self.spec.openWhen ?? true)) {
+          self.x = self.baseX; self.y = self.baseY;
+          self.prevX = self.baseX; self.prevY = self.baseY; self.mt = 0;
+          originalDynUpdate.call(this, dt); return;
+        }
+      }
+
+      if (player && !player.dead) {
+        if (!self.started) {
+          const cx = self.x + self.w / 2;
+          if (self.spec?.startWhen === 'jump') {
+            const dist = Phaser.Math.Distance.Between(player.x, player.y, cx, self.y + self.h / 2);
+            if (player.state === 'jump' && dist < 120) self.started = true;
+          } else if (self.spec?.startWhen === 'proximity') {
+            if (Math.abs(player.x - cx) < 100) self.started = true;
+          }
+        }
+        // Squish: pinned between a solid dynamic and a wall/floor/ceiling = crush.
+        const b = player.body;
+        const overlapping = b.right > self.left + 2 && b.left < self.right - 2 &&
+                            b.bottom > self.top + 2 && b.top < self.bottom - 2;
+        if (overlapping && self.isSolidNow() && !self.spec?.harmless &&
+            (b.againstLeft || b.againstRight || b.onGround || b.againstCeiling)) {
+          activeScene.die('crush');
         }
       }
       originalDynUpdate.call(this, dt);
     };
 
-    // (b) Rolling spikes that CHASE the player's recorded trail (with a delay)
-    //     and/or GROW over time. GameScene already records the trail.
+    // (b) Hazard.update: trail-chasing/growing spikes, lane-weaving & player-
+    //     chasing blades, pulsing growing blades, and world-triggered lethality.
     const originalHazUpdate = Hazard.prototype.update;
     (Hazard.prototype as any).update = function (dt: number, body: any) {
       const self = this as any;
-      const rec = (getGame()?.activeScene as any)?.recording;
+      const activeScene = getGame()?.activeScene as any;
+
+      if (self.spec?.worldTriggered) self.spec.harmless = !activeScene?.worldChanged;
+
+      const rec = activeScene?.recording;
       if (self.spec?.chasing && rec && rec.length > 0) {
-        const targetIdx = rec.length - 1 - (self.spec.chaseDelay ?? 60);
-        if (targetIdx >= 0) {
-          const target = rec[targetIdx];
-          self.x = target.x - self.w / 2;
-          self.y = target.y - self.h / 2;
-        }
+        const idx = rec.length - 1 - (self.spec.chaseDelay ?? 60);
+        if (idx >= 0) { self.x = rec[idx].x - self.w / 2; self.y = rec[idx].y - self.h / 2; }
       }
       if (self.spec?.growing) {
-        const startSize = (self.spec.w ?? 1.2) * TILE;
-        const size = Math.min(startSize * 2.2, startSize + self.t * (TILE * 0.4));
-        self.w = size;
-        self.h = size;
+        const start = (self.spec.w ?? 1.2) * TILE;
+        const size = Math.min(start * 2.2, start + self.t * (TILE * 0.4));
+        self.w = size; self.h = size;
+      }
+      if (self.spec?.movesLanes) {
+        self.t = (self.t ?? 0) + dt;
+        const rx = 4 * TILE, ry = 3 * TILE, speed = 100;
+        const px = (self.t * speed) % (rx * 2), py = (self.t * speed * 1.5) % (ry * 2);
+        self.x = self.baseX + (px < rx ? px : rx * 2 - px);
+        self.y = self.baseY + (py < ry ? py : ry * 2 - py);
+        self.angle = (self.angle ?? 0) + dt * 300;
+      }
+      if (self.spec?.chasePlayer && activeScene?.player) {
+        const p = activeScene.player;
+        const dx = p.body.centerX - (self.x + self.w / 2), dy = p.body.centerY - (self.y + self.h / 2);
+        const d = Math.hypot(dx, dy);
+        if (d > 5) { const s = self.spec.speed ?? 120; self.x += (dx / d) * s * dt; self.y += (dy / d) * s * dt; }
+        self.angle = (self.angle ?? 0) + dt * 300;
+      }
+      if (self.spec?.growingBlade) {
+        self.t = (self.t ?? 0) + dt;
+        const start = 1.2 * TILE, period = 5;
+        const phase = (self.t % period) / period;
+        const factor = 1 + (phase < 0.5 ? phase * 2 : 2 - phase * 2) * 1.5;
+        self.w = start * factor; self.h = start * factor;
+        const mPhase = (self.t % 4) / 4;
+        const mTri = mPhase < 0.5 ? mPhase * 2 : 2 - mPhase * 2;
+        self.x = self.baseX + mTri * (6 * TILE);
+        self.angle = (self.angle ?? 0) + dt * 300;
+      }
+      if (self.spec?.chaseTriggered && activeScene) {
+        if (activeScene.level?.channels?.['chaseTrigger'] === true && activeScene.player) {
+          const p = activeScene.player;
+          const dx = p.body.centerX - (self.x + self.w / 2), dy = p.body.centerY - (self.y + self.h / 2);
+          const d = Math.hypot(dx, dy);
+          if (d > 5) { const s = self.spec.speed ?? 125; self.x += (dx / d) * s * dt; self.y += (dy / d) * s * dt; }
+          self.angle = (self.angle ?? 0) + dt * 300;
+        } else { self.x = self.baseX; self.y = self.baseY; }
       }
       originalHazUpdate.call(this, dt, body);
     };
@@ -208,7 +324,9 @@ class TrapTellsSystem {
       const g = scene.make.graphics({ x: 0, y: 0 });
       for (let y = 0; y < self.rows; y++) {
         for (let x = 0; x < self.cols; x++) {
-          if (!self.solid[y][x]) continue;
+          // Draw real solids ('#') AND fake walls ('F') identically — a fake wall
+          // must look exactly like a real one (it's non-solid; you pass through).
+          if (!self.solid[y][x] && self.data?.grid?.[y]?.[x] !== 'F') continue;
           drawFuturisticPlatform(g, x * TILE, y * TILE, TILE, TILE, self.biome);
         }
       }
