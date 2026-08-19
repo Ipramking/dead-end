@@ -12,6 +12,8 @@ import { LEVEL_08 } from '../game/levels/level08';
 import { LEVEL_09 } from '../game/levels/level09';
 import { LEVEL_10 } from '../game/levels/level10';
 import { LEVEL_11 } from '../game/levels/level11';
+import { LEVEL_12 } from '../game/levels/level12';
+import { DynamicObject } from '../game/dynamics';
 
 class TrapTellsSystem {
   constructor() {
@@ -71,7 +73,73 @@ class TrapTellsSystem {
       if (level === 11) {
         return LEVEL_11;
       }
+      if (level === 12) {
+        return LEVEL_12;
+      }
       return originalDataFor.call(this, level);
+    };
+
+    // Override DynamicObject.prototype.update to support jump and proximity startWhen conditions
+    const originalDynUpdate = DynamicObject.prototype.update;
+    DynamicObject.prototype.update = function(dt: number) {
+      const self = this as any;
+      const game = getGame();
+      const activeScene = game?.activeScene as any;
+      const player = activeScene?.player;
+      if (player && !player.dead) {
+        if (self.spec.startWhen === 'jump') {
+          const isJumping = player.state === 'jump';
+          const dist = Phaser.Math.Distance.Between(player.x, player.y, self.x + self.w/2, self.y + self.h/2);
+          if (isJumping && dist < 120 && !self.started) {
+            self.started = true;
+          }
+        } else if (self.spec.startWhen === 'proximity') {
+          const dist = Math.abs(player.x - (self.x + self.w/2));
+          if (dist < 100 && !self.started) {
+            self.started = true;
+          }
+        }
+      }
+      originalDynUpdate.call(this, dt);
+    };
+
+    // Override Hazard.prototype.update to support trail-chasing and growing rolling spikes
+    const originalHazUpdate = Hazard.prototype.update;
+    Hazard.prototype.update = function(dt: number, body: any) {
+      const self = this as any;
+      const game = getGame();
+      const activeScene = game?.activeScene as any;
+      if (activeScene && activeScene.recording && activeScene.recording.length > 0) {
+        if (self.spec.chasing) {
+          const delayFrames = self.spec.chaseDelay ?? 60;
+          const targetIdx = activeScene.recording.length - 1 - delayFrames;
+          if (targetIdx >= 0) {
+            const target = activeScene.recording[targetIdx];
+            self.x = target.x - self.w / 2;
+            self.y = target.y - self.h / 2;
+          }
+        }
+      }
+      if (self.spec.growing) {
+        const startSize = (self.spec.w ?? 1.2) * 32;
+        const maxSize = startSize * 2.2;
+        const growSpeed = 32 * 0.4;
+        const currentSize = Math.min(maxSize, startSize + self.t * growSpeed);
+        self.w = currentSize;
+        self.h = currentSize;
+      }
+      originalHazUpdate.call(this, dt, body);
+    };
+
+    // Override Level.prototype.drawTeleporters to support silent teleporters
+    const originalDrawTeleporters = (Level.prototype as any).drawTeleporters;
+    (Level.prototype as any).drawTeleporters = function(scene: any) {
+      const self = this as any;
+      const filtered = self.teleporters.filter((t: any) => !t.spec?.silent && !t.silent);
+      const orig = self.teleporters;
+      self.teleporters = filtered;
+      originalDrawTeleporters.call(this, scene);
+      self.teleporters = orig;
     };
 
     // Override Hazard syncView to support wall and ceiling spikes
