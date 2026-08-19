@@ -10,6 +10,7 @@ import { LEVEL_06 } from '../game/levels/level06';
 import { LEVEL_07 } from '../game/levels/level07';
 import { LEVEL_08 } from '../game/levels/level08';
 import { LEVEL_09 } from '../game/levels/level09';
+import { LEVEL_10 } from '../game/levels/level10';
 
 class TrapTellsSystem {
   constructor() {
@@ -62,6 +63,9 @@ class TrapTellsSystem {
       }
       if (level === 9) {
         return LEVEL_09;
+      }
+      if (level === 10) {
+        return LEVEL_10;
       }
       return originalDataFor.call(this, level);
     };

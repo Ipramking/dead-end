@@ -8,6 +8,7 @@ import { LEVEL_06 } from './levels/level06';
 import { LEVEL_07 } from './levels/level07';
 import { LEVEL_08 } from './levels/level08';
 import { LEVEL_09 } from './levels/level09';
+import { LEVEL_10 } from './levels/level10';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -68,6 +69,14 @@ describe('level parsing — trigger tiles', () => {
     const lvl = new Level(LEVEL_09);
     expect(lvl.hazards.length).toBe(7); // 7 hazards configured in LEVEL_09
     expect(lvl.dynamics.length).toBe(6);
+    expect(lvl.switches.length).toBe(1);
+    expect(lvl.checkpoints.length).toBe(1);
+  });
+
+  it('level 10 parses correctly with spatial traversal dynamics', () => {
+    const lvl = new Level(LEVEL_10);
+    expect(lvl.hazards.length).toBe(4); // 4 hazards configured in LEVEL_10
+    expect(lvl.dynamics.length).toBe(3);
     expect(lvl.switches.length).toBe(1);
     expect(lvl.checkpoints.length).toBe(1);
   });
