@@ -11,6 +11,7 @@ import { LEVEL_09 } from './levels/level09';
 import { LEVEL_10 } from './levels/level10';
 import { LEVEL_11 } from './levels/level11';
 import { LEVEL_12 } from './levels/level12';
+import { LEVEL_13 } from './levels/level13';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -95,6 +96,15 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.hazards.length).toBe(7); // 7 hazards configured in LEVEL_12
     expect(lvl.dynamics.length).toBe(10);
     expect(lvl.teleporters.length).toBe(2);
+    expect(lvl.checkpoints.length).toBe(1);
+  });
+
+  it('level 13 parses correctly with closing wall and collapsing platform dynamics', () => {
+    const lvl = new Level(LEVEL_13);
+    expect(lvl.hazards.length).toBe(5); // 5 hazards configured in LEVEL_13
+    expect(lvl.dynamics.length).toBe(12);
+    expect(lvl.teleporters.length).toBe(2);
+    expect(lvl.switches.length).toBe(1);
     expect(lvl.checkpoints.length).toBe(1);
   });
 });

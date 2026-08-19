@@ -13,6 +13,7 @@ import { LEVEL_09 } from '../game/levels/level09';
 import { LEVEL_10 } from '../game/levels/level10';
 import { LEVEL_11 } from '../game/levels/level11';
 import { LEVEL_12 } from '../game/levels/level12';
+import { LEVEL_13 } from '../game/levels/level13';
 import { DynamicObject } from '../game/dynamics';
 
 class TrapTellsSystem {
@@ -76,16 +77,35 @@ class TrapTellsSystem {
       if (level === 12) {
         return LEVEL_12;
       }
+      if (level === 13) {
+        return LEVEL_13;
+      }
       return originalDataFor.call(this, level);
     };
 
-    // Override DynamicObject.prototype.update to support jump and proximity startWhen conditions
+    // Override DynamicObject.prototype.update to support jump and proximity startWhen conditions,
+    // plus squish detection and switch-gated mover platforms.
     const originalDynUpdate = DynamicObject.prototype.update;
     DynamicObject.prototype.update = function(dt: number) {
       const self = this as any;
       const game = getGame();
       const activeScene = game?.activeScene as any;
       const player = activeScene?.player;
+
+      if (self.type === 'mover' && self.spec.channel) {
+        const active = self.channels?.[self.spec.channel] === true;
+        const shouldMove = active === (self.spec.openWhen ?? true);
+        if (!shouldMove) {
+          self.x = self.baseX;
+          self.y = self.baseY;
+          self.prevX = self.baseX;
+          self.prevY = self.baseY;
+          self.mt = 0;
+          originalDynUpdate.call(this, dt);
+          return;
+        }
+      }
+
       if (player && !player.dead) {
         if (self.spec.startWhen === 'jump') {
           const isJumping = player.state === 'jump';
@@ -97,6 +117,16 @@ class TrapTellsSystem {
           const dist = Math.abs(player.x - (self.x + self.w/2));
           if (dist < 100 && !self.started) {
             self.started = true;
+          }
+        }
+
+        // Squish check: if player overlaps the dynamic solid and is pressed against a boundary wall, they die.
+        const isOverlapping = (player.body.right > self.left + 2 && player.body.left < self.right - 2 &&
+                               player.body.bottom > self.top + 2 && player.body.top < self.bottom - 2);
+        if (isOverlapping && self.isSolidNow() && !self.spec.harmless) {
+          const againstSolid = player.body.againstLeft || player.body.againstRight || player.body.onGround || player.body.againstCeiling;
+          if (againstSolid) {
+            activeScene.die('crush');
           }
         }
       }
