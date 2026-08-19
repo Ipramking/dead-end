@@ -12,6 +12,7 @@ import { LEVEL_10 } from './levels/level10';
 import { LEVEL_11 } from './levels/level11';
 import { LEVEL_12 } from './levels/level12';
 import { LEVEL_13 } from './levels/level13';
+import { LEVEL_14 } from './levels/level14';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -105,6 +106,14 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.dynamics.length).toBe(12);
     expect(lvl.teleporters.length).toBe(2);
     expect(lvl.switches.length).toBe(1);
+    expect(lvl.checkpoints.length).toBe(1);
+  });
+
+  it('level 14 parses correctly with choice forks, fake portals, and reactive dynamics', () => {
+    const lvl = new Level(LEVEL_14);
+    expect(lvl.hazards.length).toBe(12); // 12 hazards configured in LEVEL_14
+    expect(lvl.dynamics.length).toBe(13);
+    expect(lvl.teleporters.length).toBe(5);
     expect(lvl.checkpoints.length).toBe(1);
   });
 });

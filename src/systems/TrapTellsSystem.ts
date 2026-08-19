@@ -14,11 +14,17 @@ import { LEVEL_10 } from '../game/levels/level10';
 import { LEVEL_11 } from '../game/levels/level11';
 import { LEVEL_12 } from '../game/levels/level12';
 import { LEVEL_13 } from '../game/levels/level13';
+import { LEVEL_14 } from '../game/levels/level14';
 import { DynamicObject } from '../game/dynamics';
 
 class TrapTellsSystem {
   constructor() {
     bus.on('level:start', () => {
+      const scene = getGame().activeScene as any;
+      if (scene) {
+        scene.reachedMidpoint = false;
+        scene.worldChanged = false;
+      }
       this.initTells();
     });
 
@@ -80,17 +86,46 @@ class TrapTellsSystem {
       if (level === 13) {
         return LEVEL_13;
       }
+      if (level === 14) {
+        return LEVEL_14;
+      }
       return originalDataFor.call(this, level);
     };
 
     // Override DynamicObject.prototype.update to support jump and proximity startWhen conditions,
-    // plus squish detection and switch-gated mover platforms.
+    // plus squish detection, switch-gated mover platforms, and Level 14 rearranged start logic.
     const originalDynUpdate = DynamicObject.prototype.update;
     DynamicObject.prototype.update = function(dt: number) {
       const self = this as any;
       const game = getGame();
       const activeScene = game?.activeScene as any;
       const player = activeScene?.player;
+
+      // Track Level 14 player position to toggle starting room rearrangement
+      if (activeScene && activeScene.player && game?.save?.get()?.currentLevel === 14) {
+        const p = activeScene.player;
+        if (p.x > 50 * 32) {
+          activeScene.reachedMidpoint = true;
+        }
+        if (p.x < 15 * 32 && activeScene.reachedMidpoint) {
+          activeScene.worldChanged = true;
+        }
+      }
+
+      if (self.spec.worldTriggered) {
+        if (activeScene && activeScene.worldChanged) {
+          self.started = true;
+        } else {
+          self.started = false;
+          self.x = self.baseX;
+          self.y = self.baseY;
+          self.prevX = self.baseX;
+          self.prevY = self.baseY;
+          self.mt = 0;
+          originalDynUpdate.call(this, dt);
+          return;
+        }
+      }
 
       if (self.type === 'mover' && self.spec.channel) {
         const active = self.channels?.[self.spec.channel] === true;
@@ -139,6 +174,15 @@ class TrapTellsSystem {
       const self = this as any;
       const game = getGame();
       const activeScene = game?.activeScene as any;
+
+      if (self.spec.worldTriggered) {
+        if (activeScene && activeScene.worldChanged) {
+          self.spec.harmless = false;
+        } else {
+          self.spec.harmless = true;
+        }
+      }
+
       if (activeScene && activeScene.recording && activeScene.recording.length > 0) {
         if (self.spec.chasing) {
           const delayFrames = self.spec.chaseDelay ?? 60;
