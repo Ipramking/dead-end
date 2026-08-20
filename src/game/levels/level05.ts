@@ -77,25 +77,24 @@ spike(60, 25);                  // REAL — hop it (you have a run-up across the
 dynamics.push({ type: 'fake', x: 65, y: 26, w: 3, h: 0.5 }); // the lying "bridge" over the gap x65–69
 solidRect(55, 80, 31, 32);      // BOTTOM floor catches the fall from the fake bridge
 
-// ── S9 + S10 VERTICAL CLIMB + DISAPPEARING STAIRCASE (erases behind you) ──
-solidRect(74, 77, 29, 29);      // C1 stand 28 (from BOTTOM stand30, up 2)
-solidRect(70, 73, 27, 27);      // C2 stand 26
-solidRect(74, 77, 25, 25);      // C3 stand 24
-solidRect(70, 73, 23, 23);      // C4 stand 22
-solidRect(74, 77, 21, 21);      // C5 stand 20
-solidRect(70, 73, 19, 19);      // C6 stand 18
-solidRect(74, 77, 17, 17);      // C7 stand 16
-solidRect(70, 73, 15, 15);      // C8 stand 14
-// Disappearing staircase — the LOWER two steps erase behind you (with generous
-// time), but the TOP two are SOLID so the final approach to the exit is untimed
-// and always climbable (you can no longer get dropped right below the portal):
-dynamics.push({ type: 'falling', x: 74, y: 13, w: 4, h: 1, breakDelay: 1.6, respawn: 1.4 }); // stand 12 (disappears behind you)
-dynamics.push({ type: 'falling', x: 70, y: 11, w: 4, h: 1, breakDelay: 1.6, respawn: 1.4 }); // stand 10 (disappears behind you)
-solidRect(74, 77, 9, 9);  // stand 8  — SOLID
-solidRect(70, 73, 7, 7);  // stand 6  — SOLID (last hop to the landing is safe)
-// TOP landing to the RIGHT of the climb, reached up-right from fall-step 4
-// (x70–73) — so you land on its edge, never trapped under it.
-solidRect(74, 80, 5, 6);        // TOP landing (stand 4)
+// ── S9 + S10 VERTICAL CLIMB — a switchback with a GAP between the two columns.
+// The old zigzag had the columns adjacent, so every hop rose DIRECTLY under the
+// next step and cracked your head on its underside — a natural jump bonked and
+// dropped you, making the exit feel impossible. Now the columns are L=x70–72 /
+// R=x75–77 with an open gap (x73–74): you rise through the gap in clear air,
+// then drift onto the step. Plain up-2 hops, all solid — hold toward the next
+// step and jump. Fully reliable. ──
+solidRect(75, 77, 28, 28);      // C1  R stand 27 (up 3 from BOTTOM stand30)
+solidRect(70, 72, 25, 25);      // C2  L stand 24
+solidRect(75, 77, 22, 22);      // C3  R stand 21
+solidRect(70, 72, 19, 19);      // C4  L stand 18
+solidRect(75, 77, 16, 16);      // C5  R stand 15
+solidRect(70, 72, 13, 13);      // C6  L stand 12
+solidRect(75, 77, 10, 10);      // C7  R stand 9
+solidRect(70, 72, 7, 7);        // C8  L stand 6
+// TOP landing pulled RIGHT (x76–80) so it doesn't overhang C7 — otherwise the
+// C7→C8 hop rises into the landing's underside. Reached up-right from C8.
+solidRect(76, 80, 5, 6);        // TOP landing (stand 4)
 
 // ── S12 FAKE EXIT (a convincing portal that teleports you to the final chamber) ──
 fakePortals.push({ x: 78, y: 4 });                           // looks exactly like the exit…
@@ -120,6 +119,6 @@ export const LEVEL_05: LevelData = {
   fakePortals,
   checkpoints: [
     { x: 52, y: 25 }, // chamber
-    { x: 74, y: 4 },  // top-right landing, before the fake exit
+    { x: 78, y: 4 },  // top-right landing, before the fake exit
   ],
 };
