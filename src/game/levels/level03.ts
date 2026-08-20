@@ -90,8 +90,8 @@ solidRect(112, 128, 14, 15); // landing middle floor (stands on y=13)
 
 // Route B (Dangerous-looking but stable narrow steps)
 solidRect(118, 119, 11, 11);
-solidRect(123, 124, 9, 9);
-solidRect(127, 128, 9, 9);
+solidRect(123, 124, 13, 13); // Step 2 (stands on y=12)
+solidRect(127, 128, 12, 12); // Step 3 (stands on y=11)
 
 // ── 10. SECTION 9 — Backtracking & Switch Room (x = 129 to 138 lower) ──
 solidRect(110, 138, 22, 29); // lower backtrack floor (stands on y=21)
