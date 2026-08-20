@@ -26,9 +26,20 @@ class TrapTellsSystem {
           scene.level.setChannel('closingDoor', false);
           scene.level.setChannel('shaftTrigger', false);
           scene.level.setChannel('wallDoor', false);
+          scene.level.setChannel('falseBottom', false);
           if (scene.level.data?.id === 16) {
             if (scene.level.fakePortals?.[0]) scene.level.fakePortals[0].x = 436;
             if (scene.level.teleporters?.[1]) scene.level.teleporters[1].x = 436;
+          }
+          if (scene.level.data?.id === 18) {
+            scene.clickSoundPlayed1 = false;
+            scene.clickSoundPlayed2 = false;
+            scene.slidingPlatformTriggered = false;
+            scene.slidingPlatformOffset = 0;
+            scene.slidingPlatformTimer = 0;
+            scene.lastRetreatX = undefined;
+            scene.growingBladeTimer = 0;
+            scene.followingFloorPushTimer = 0;
           }
         }
       }
@@ -138,6 +149,128 @@ class TrapTellsSystem {
           if (activeScene.level.fakePortals?.[0]) activeScene.level.fakePortals[0].x = 446;
           if (activeScene.level.teleporters?.[1]) activeScene.level.teleporters[1].x = 446;
         }
+      }
+
+      // Level 18: positional trigger channels, click sounds, retreat trigger
+      if (activeScene && player && game?.save?.get()?.currentLevel === 18 && activeScene.level) {
+        const px = player.x;
+
+        // Act I: click sounds
+        if (px > 15 * TILE && !activeScene.clickSoundPlayed1) {
+          activeScene.clickSoundPlayed1 = true;
+          bus.emit('trap:sting', { type: 'click' });
+        }
+        if (px > 30 * TILE && !activeScene.clickSoundPlayed2) {
+          activeScene.clickSoundPlayed2 = true;
+          bus.emit('trap:sting', { type: 'click' });
+        }
+
+        // Act II: Retreat trigger (retract floor behind player if they walk backwards)
+        if (px > 76 * TILE && px < 90 * TILE) {
+          if (activeScene.lastRetreatX === undefined) {
+            activeScene.lastRetreatX = px;
+          } else {
+            if (px < activeScene.lastRetreatX - 10) {
+              activeScene.lastRetreatX = px;
+              activeScene.level.dynamics.forEach((dyn: any) => {
+                if (dyn.spec?.retreatReact && dyn.x > px && !dyn.broken) {
+                  dyn.breakTimer = 0.01; // trigger collapse immediately!
+                }
+              });
+            } else if (px > activeScene.lastRetreatX) {
+              activeScene.lastRetreatX = px;
+            }
+          }
+        }
+
+        // Act III: False bottom floor trigger
+        if (px > 140 * TILE && px < 145 * TILE && player.body.onGround) {
+          activeScene.level.setChannel('falseBottom', true);
+        }
+
+        // Act VII: Chase trigger
+        if (px > 360 * TILE) {
+          activeScene.level.setChannel('chaseTrigger', true);
+          activeScene.chaseTriggered = true;
+        }
+
+        // Wall doors cycle
+        const wallCycle = (activeScene.time.now / 1500) % 2;
+        activeScene.level.setChannel('wallDoor', wallCycle < 1);
+      }
+
+      // ── Level 18 Custom Platform Updates ──
+      // Betrayal 1: Smooth sliding on step
+      if (self.spec?.slideSmooth && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (self.stoodThisStep) {
+          activeScene.slidingPlatformTriggered = true;
+        }
+        if (activeScene.slidingPlatformTriggered) {
+          activeScene.slidingPlatformTimer = (activeScene.slidingPlatformTimer ?? 0) + dt;
+          const t = activeScene.slidingPlatformTimer;
+          let vib = 0;
+          if (t < 0.3) {
+            vib = Math.sin(t * 100) * 1.5;
+          }
+          const slideProgress = Math.min(1, Math.max(0, (t - 0.3) / 1.5));
+          const ease = Math.sin(slideProgress * Math.PI / 2);
+          self.x = self.baseX + ease * (self.spec.range * TILE) + vib;
+        }
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // Betrayal 2: slides when player jumps
+      if (self.spec?.jumpSlide && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (!player.body.onGround || player.body.vel.y < -50) {
+          self.jumpedFollow = true;
+        }
+        if (self.jumpedFollow) {
+          const targetX = self.baseX + (self.spec.range * TILE);
+          const step = 150 * dt;
+          const dx = targetX - self.x;
+          self.x = Math.abs(dx) <= step ? targetX : self.x + Math.sign(dx) * step;
+        } else {
+          self.x = self.baseX;
+        }
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // Betrayal 3: slides when player stands stationary
+      if (self.spec?.stationarySlide && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (self.stoodThisStep) {
+          self.stoodTimer = (self.stoodTimer ?? 0) + dt;
+          if (self.stoodTimer > 1.2) {
+            self.triggered = true;
+          }
+        } else {
+          self.stoodTimer = 0;
+        }
+        if (self.triggered) {
+          const targetX = self.baseX + (self.spec.range * TILE);
+          const step = 80 * dt;
+          const dx = targetX - self.x;
+          self.x = Math.abs(dx) <= step ? targetX : self.x + Math.sign(dx) * step;
+        } else {
+          self.x = self.baseX;
+        }
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // Act VIII: followPush platform
+      if (self.spec?.followPush && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        activeScene.followingFloorPushTimer = (activeScene.followingFloorPushTimer ?? 0) + dt;
+        const pushOffset = activeScene.followingFloorPushTimer * 15;
+        const targetX = player.x - self.w / 2 + pushOffset;
+        self.x = Phaser.Math.Clamp(targetX, self.baseX - 4 * TILE, self.baseX + (self.spec.range * TILE));
+        self.stoodThisStep = false;
+        return;
       }
 
       // Platform that slides the way you run while stood on it.
@@ -255,6 +388,12 @@ class TrapTellsSystem {
         const mTri = mPhase < 0.5 ? mPhase * 2 : 2 - mPhase * 2;
         self.x = self.baseX + mTri * (6 * TILE);
         self.angle = (self.angle ?? 0) + dt * 300;
+      }
+      if (self.spec?.growingChaseBlade) {
+        self.t = (self.t ?? 0) + dt;
+        const start = 1.2 * TILE;
+        const factor = 1 + Math.min(2.0, self.t * 0.15);
+        self.w = start * factor; self.h = start * factor;
       }
       if (self.spec?.chaseTriggered && activeScene) {
         if (activeScene.level?.channels?.['chaseTrigger'] === true && activeScene.player) {

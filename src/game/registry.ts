@@ -23,6 +23,7 @@ import { LEVEL_13 } from './levels/level13';
 import { LEVEL_14 } from './levels/level14';
 import { LEVEL_15 } from './levels/level15';
 import { LEVEL_16 } from './levels/level16';
+import { LEVEL_18 } from './levels/level18';
 import { TUTORIALS } from './levels/tutorials';
 import { SET_PIECES } from './levels/setpieces';
 import { buildLevel, TOTAL_LEVELS } from './composer';
@@ -34,7 +35,9 @@ export { TOTAL_LEVELS };
 export const REGISTRY: LevelData[] = [
   LEVEL_01, LEVEL_02, LEVEL_03, LEVEL_04, LEVEL_05, LEVEL_06, LEVEL_07, LEVEL_08, LEVEL_09, LEVEL_10,
   LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16,
-  ...TUTORIALS.slice(11),
+  TUTORIALS[11], // Level 17 (tutorial)
+  LEVEL_18,      // Level 18 (custom)
+  ...TUTORIALS.slice(13),
 ];
 
 /** Data for a 1-based level number: a tutorial from the registry, else the

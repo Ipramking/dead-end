@@ -598,6 +598,12 @@ class AudioSystem {
       } else {
         this.playSimpleSFX(450, 150, 0.14, 'sine', 0.18);
       }
+    } else if (type === 'click') {
+      this.playSimpleSFX(400, 400, 0.03, 'sine', 0.25);
+    } else if (type === 'slide') {
+      this.playSimpleSFX(150, 80, 0.35, 'sine', 0.15);
+    } else if (type === 'collapse') {
+      this.playSimpleSFX(80, 40, 0.4, 'sawtooth', 0.22);
     }
   }
 
