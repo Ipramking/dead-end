@@ -55,10 +55,16 @@ solidRect(19, 22, 26, 26); // underground Plat L2 (stands on y=25)
 solidRect(38, 44, 9, 15); // chamber start floor (stands on y=8)
 solidRect(38, 42, 5, 5); // Left route stable start (stands on y=4)
 solidRect(60, 65, 9, 15); // chamber convergence floor (stands on y=8)
+// Steps up-left from the chamber to reach Portal A (30,3) — the one real exit
+// route (it teleports to the laser room). Previously the portals were up-4 from
+// the chamber floor and Portal A sat in an isolated gap: no route to the exit.
+solidRect(35, 37, 7, 7); // step (stands on y=6)
+solidRect(31, 34, 5, 5); // step (stands on y=4) — walk into Portal A from here
 
 // ── 5. SECTION 5 — Vertical Maze (x = 74 to 90) ──
 solidRect(74, 77, 16, 16); // Ledge 1 (stands on y=15)
 solidRect(84, 87, 12, 12); // Ledge 2 (stands on y=11)
+solidRect(85, 87, 9, 9);   // Ledge 3 — step up to the narrow corridor (stands on y=8)
 
 // ── 6. SECTION 6 — Hidden Spikes & Sloped Blade (x = 88 to 125) ──
 solidRect(88, 115, 6, 7); // narrow corridor floor (stands on y=5)

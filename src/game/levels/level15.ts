@@ -67,13 +67,18 @@ solidRect(34, 37, 14, 15); // Section 2 platform (stands on y=13)
 solidRect(28, 48, 22, 23); // Section 2 & 3 lower landing (stands on y=21)
 
 solidRect(48, 52, 14, 15); // Section 3 end platform (stands on y=13)
-solidRect(50, 51, 16, 16); // climb back platform
+// climb back from the lower landing (stand21) up to Section 3 (stand13):
+solidRect(46, 48, 19, 19); // step A (stands on y=18)
+solidRect(44, 46, 16, 16); // step B (stands on y=15) — clear of Section 3's solid
 
 // ── 4. Section 5, 6 & 7: Deceptive fall, moving floor, jump-triggered platform (x = 52 to 78) ──
 solidRect(52, 53, 14, 15); // pre-falling floor
 solidRect(58, 62, 14, 15); // post-falling floor
 solidRect(52, 70, 22, 23); // lower route landing (stands on y=21)
 solidRect(68, 70, 14, 15); // converge platform
+// climb back from the lower route (stand21) up to the converge platform (stand13):
+solidRect(64, 66, 19, 19); // step A (stands on y=18)
+solidRect(66, 67, 16, 16); // step B (stands on y=15)
 
 // ── 5. Section 8 & 9: Pass-Through Wall Shaft & Fake Ceiling (x = 70 to 86) ──
 solidRect(70, 78, 14, 15); // approach floor
@@ -106,17 +111,20 @@ solidRect(140, 175, 14, 15);
 solidRect(175, 200, 14, 15);
 
 // ── 10. Section 18: Vertical drop (x = 200 to 215) ──
-solidRect(200, 203, 14, 15);
+solidRect(200, 205, 14, 15); // (extended to x205 so the drop-gap to x209 is jumpable)
 solidRect(200, 203, 28, 29);
 solidRect(208, 215, 28, 29);
 solidRect(209, 215, 14, 15);
 
 // ── 11. Section 19-20: Impossible jumps (x = 215 to 240) ──
 solidRect(215, 218, 14, 15);
-solidRect(224, 228, 14, 15);
+solidRect(222, 228, 14, 15); // (extended to x222 so the jump from x218 is possible)
 solidRect(236, 240, 14, 15);
 // lower detour for reverse impossible jump
 solidRect(224, 236, 22, 23);
+// climb back from the detour (stand21) up to Section 20b/21 (stand13):
+solidRect(232, 234, 19, 19); // step A (stands on y=18)
+solidRect(233, 235, 16, 16); // step B (stands on y=15) — clear of the x236 platform
 set(228, 14, 'F');
 set(228, 15, 'F');
 

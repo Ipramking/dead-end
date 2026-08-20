@@ -82,6 +82,14 @@ export function portalReachable(data: LevelData, strict = false): boolean {
   }
   if (sx < 0 || ex < 0) return false;
 
+  // Teleporters route the player from a source tile to a destination — the
+  // oracle can't "walk" them, so model them explicitly: reaching within an
+  // envelope of a source lets you drop onto the destination's landing surface.
+  const teles = (data.teleporters ?? []).map((t) => ({
+    sx: Math.round(t.x), sy: Math.round(t.y),
+    dx: Math.round(t.toX), dy: Math.round(t.toY),
+  }));
+
   const keyOf = (x: number, y: number, g: 0 | 1) => `${x},${y},${g}`;
   const seen = new Set<string>([keyOf(sx, sy, 0)]);
   const q: Array<[number, number, 0 | 1]> = [[sx, sy, 0]];
@@ -95,6 +103,20 @@ export function portalReachable(data: LevelData, strict = false): boolean {
       const ng: 0 | 1 = g === 0 ? 1 : 0;
       const k = keyOf(x, y, ng);
       if (!seen.has(k)) { seen.add(k); q.push([x, y, ng]); }
+    }
+
+    // Teleporters: if a source is within reach (you can move/fall into it), you
+    // arrive at the destination and settle onto footing there. Enqueue any
+    // standable tile in a window around the destination — a mover the dest lands
+    // in will carry you to its usable surface (its stamped column's top).
+    for (const t of teles) {
+      if (t.sy < y - 5 || t.sy > y + 9 || Math.abs(t.sx - x) > 5) continue;
+      for (let ly = Math.max(0, t.dy - 6); ly <= Math.min(rows - 1, t.dy + 10); ly++) {
+        if (standable(t.dx, ly, 0)) {
+          const k = keyOf(t.dx, ly, 0);
+          if (!seen.has(k)) { seen.add(k); q.push([t.dx, ly, 0]); }
+        }
+      }
     }
 
     // Jump ≤3 against gravity, fall ≤9 with it (mirrored when flipped).
