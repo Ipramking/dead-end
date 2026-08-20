@@ -10,15 +10,26 @@ import { DynamicObject } from '../game/dynamics';
 class TrapTellsSystem {
   constructor() {
     bus.on('level:start', () => {
-      // Reset per-attempt reactive-level state (Levels 14/15 triggers).
+      // Reset per-attempt reactive-level state (Levels 14/15/16 triggers).
       const scene = getGame().activeScene as any;
       if (scene) {
         scene.reachedMidpoint = false;
         scene.worldChanged = false;
         scene.chaseTriggered = false;
+        scene.baitPortalShifted1 = false;
+        scene.baitPortalShifted2 = false;
         if (scene.level) {
           scene.level.setChannel('safeRoomTrigger', false);
           scene.level.setChannel('chaseTrigger', false);
+          scene.level.setChannel('speedTrap', false);
+          scene.level.setChannel('speedTrap2', false);
+          scene.level.setChannel('closingDoor', false);
+          scene.level.setChannel('shaftTrigger', false);
+          scene.level.setChannel('wallDoor', false);
+          if (scene.level.data?.id === 16) {
+            if (scene.level.fakePortals?.[0]) scene.level.fakePortals[0].x = 436;
+            if (scene.level.teleporters?.[1]) scene.level.teleporters[1].x = 436;
+          }
         }
       }
       this.initTells();
@@ -77,6 +88,56 @@ class TrapTellsSystem {
       if (activeScene && player && game?.save?.get()?.currentLevel === 15 && activeScene.level) {
         if (player.x > 120 * TILE) activeScene.level.setChannel('safeRoomTrigger', true);
         if (player.x > 282 * TILE) { activeScene.level.setChannel('chaseTrigger', true); activeScene.chaseTriggered = true; }
+      }
+
+      // Level 16: positional trigger channels & speed traps
+      if (activeScene && player && game?.save?.get()?.currentLevel === 16 && activeScene.level) {
+        const px = player.x;
+        const pvel = Math.abs(player.body.vel.x);
+        
+        // Speed Trap 1
+        if (px > 47 * TILE && px < 61 * TILE) {
+          if (pvel > 210) activeScene.level.setChannel('speedTrap', true);
+          else if (pvel < 100) activeScene.level.setChannel('speedTrap', false);
+        }
+
+        // Speed Trap 2
+        if (px > 237 * TILE && px < 249 * TILE) {
+          if (pvel > 210) activeScene.level.setChannel('speedTrap2', true);
+          else if (pvel < 100) activeScene.level.setChannel('speedTrap2', false);
+        }
+
+        // Closing door room trigger
+        if (px > 138 * TILE) {
+          activeScene.level.setChannel('closingDoor', true);
+        }
+
+        // Shaft rising spikes trigger
+        if (px > 206 * TILE) {
+          activeScene.level.setChannel('shaftTrigger', true);
+        }
+
+        // Major chase trigger
+        if (px > 382 * TILE) {
+          activeScene.level.setChannel('chaseTrigger', true);
+          activeScene.chaseTriggered = true;
+        }
+
+        // Wall doors cycle
+        const wallCycle = (activeScene.time.now / 1500) % 2;
+        activeScene.level.setChannel('wallDoor', wallCycle < 1);
+
+        // Bait portal run-away
+        if (px > 433 * TILE && px < 437 * TILE && !activeScene.baitPortalShifted1) {
+          activeScene.baitPortalShifted1 = true;
+          if (activeScene.level.fakePortals?.[0]) activeScene.level.fakePortals[0].x = 442;
+          if (activeScene.level.teleporters?.[1]) activeScene.level.teleporters[1].x = 442;
+        }
+        if (px > 439 * TILE && px < 443 * TILE && !activeScene.baitPortalShifted2) {
+          activeScene.baitPortalShifted2 = true;
+          if (activeScene.level.fakePortals?.[0]) activeScene.level.fakePortals[0].x = 446;
+          if (activeScene.level.teleporters?.[1]) activeScene.level.teleporters[1].x = 446;
+        }
       }
 
       // Platform that slides the way you run while stood on it.
@@ -203,6 +264,13 @@ class TrapTellsSystem {
           if (d > 5) { const s = self.spec.speed ?? 125; self.x += (dx / d) * s * dt; self.y += (dy / d) * s * dt; }
           self.angle = (self.angle ?? 0) + dt * 300;
         } else { self.x = self.baseX; self.y = self.baseY; }
+      }
+      if (self.spec?.shaftRising && activeScene) {
+        if (activeScene.level?.channels?.['shaftTrigger'] === true) {
+          self.y = Math.max(self.baseY - 15 * TILE, self.y - dt * 35);
+        } else {
+          self.y = self.baseY;
+        }
       }
       originalHazUpdate.call(this, dt, body);
     };

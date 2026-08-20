@@ -14,6 +14,7 @@ import { LEVEL_12 } from './levels/level12';
 import { LEVEL_13 } from './levels/level13';
 import { LEVEL_14 } from './levels/level14';
 import { LEVEL_15 } from './levels/level15';
+import { LEVEL_16 } from './levels/level16';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -122,6 +123,14 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.hazards.length).toBe(16);
     expect(lvl.dynamics.length).toBe(17);
     expect(lvl.teleporters.length).toBe(3);
+    expect(lvl.checkpoints.length).toBe(3);
+  });
+
+  it('level 16 parses correctly with momentum terrain, closing doors, and speed traps', () => {
+    const lvl = new Level(LEVEL_16);
+    expect(lvl.hazards.length).toBe(17);
+    expect(lvl.dynamics.length).toBe(21);
+    expect(lvl.teleporters.length).toBe(2);
     expect(lvl.checkpoints.length).toBe(3);
   });
 });
