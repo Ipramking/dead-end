@@ -16,6 +16,7 @@ import { LEVEL_14 } from './levels/level14';
 import { LEVEL_15 } from './levels/level15';
 import { LEVEL_16 } from './levels/level16';
 import { LEVEL_18 } from './levels/level18';
+import { LEVEL_19 } from './levels/level19';
 import { biomeFor } from './biomes';
 import { PhysicsBody } from '../physics/PhysicsBody';
 import { TILE } from '../core/constants';
@@ -140,6 +141,14 @@ describe('level parsing — trigger tiles', () => {
     expect(lvl.hazards.length).toBe(17);
     expect(lvl.dynamics.length).toBe(28);
     expect(lvl.teleporters.length).toBe(1);
+    expect(lvl.checkpoints.length).toBe(2);
+  });
+
+  it('level 19 parses correctly with state-dependent doors, ejectors, and backtrack loop teleporters', () => {
+    const lvl = new Level(LEVEL_19);
+    expect(lvl.hazards.length).toBe(16);
+    expect(lvl.dynamics.length).toBe(12);
+    expect(lvl.teleporters.length).toBe(3);
     expect(lvl.checkpoints.length).toBe(2);
   });
 });

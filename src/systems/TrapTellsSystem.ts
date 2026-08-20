@@ -41,6 +41,12 @@ class TrapTellsSystem {
             scene.growingBladeTimer = 0;
             scene.followingFloorPushTimer = 0;
           }
+          if (scene.level.data?.id === 19) {
+            scene.level.setChannel('firstExit', false);
+            scene.level.setChannel('memoryTrap', false);
+            scene.level.setChannel('chaseTrigger', false);
+            scene.lastRetreatX = undefined;
+          }
         }
       }
       this.initTells();
@@ -199,6 +205,40 @@ class TrapTellsSystem {
         activeScene.level.setChannel('wallDoor', wallCycle < 1);
       }
 
+      // Level 19: positional trigger channels, click sounds, retreat trigger
+      if (activeScene && player && game?.save?.get()?.currentLevel === 19 && activeScene.level) {
+        const px = player.x;
+
+        // Act IV: Retreat trigger (retreat platform collapses if walking backward)
+        if (px > 191 * TILE && px < 199 * TILE) {
+          if (activeScene.lastRetreatX === undefined) {
+            activeScene.lastRetreatX = px;
+          } else {
+            if (px < activeScene.lastRetreatX - 10) {
+              activeScene.lastRetreatX = px;
+              activeScene.level.dynamics.forEach((dyn: any) => {
+                if (dyn.spec?.retreatReact && !dyn.broken) {
+                  dyn.breakTimer = 0.01;
+                }
+              });
+            } else if (px > activeScene.lastRetreatX) {
+              activeScene.lastRetreatX = px;
+            }
+          }
+        }
+
+        // Act VIII: Memory trap activation (when player crosses past checkpoint)
+        if (px > 428 * TILE) {
+          activeScene.level.setChannel('memoryTrap', true);
+        }
+
+        // Act IX: Collapse chase trigger
+        if (px > 530 * TILE) {
+          activeScene.level.setChannel('chaseTrigger', true);
+          activeScene.chaseTriggered = true;
+        }
+      }
+
       // ── Level 18 Custom Platform Updates ──
       // Betrayal 1: Smooth sliding on step
       if (self.spec?.slideSmooth && player && !player.dead) {
@@ -269,6 +309,31 @@ class TrapTellsSystem {
         const pushOffset = activeScene.followingFloorPushTimer * 15;
         const targetX = player.x - self.w / 2 + pushOffset;
         self.x = Phaser.Math.Clamp(targetX, self.baseX - 4 * TILE, self.baseX + (self.spec.range * TILE));
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // Level 19 Ejector Platform
+      if (self.spec?.ejectPlayer && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (self.stoodThisStep) {
+          player.body.vel.y = -420;
+          bus.emit('trap:sting', { type: 'crush-windup' });
+        }
+        self.stoodThisStep = false;
+        return;
+      }
+
+      // Level 19 Memory Platform
+      if (self.spec?.memoryPlatform && player && !player.dead) {
+        self.prevX = self.x; self.prevY = self.y;
+        if (activeScene.level?.channels?.['memoryTrap'] === true) {
+          self.mt = (self.mt ?? 0) + dt * self.speed;
+          const range = self.spec.range * TILE;
+          self.x = self.baseX + Math.sin(self.mt / range) * range;
+        } else {
+          self.x = self.baseX;
+        }
         self.stoodThisStep = false;
         return;
       }
