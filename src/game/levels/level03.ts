@@ -98,10 +98,10 @@ solidRect(110, 138, 22, 29); // lower backtrack floor (stands on y=21)
 set(98, 21, 'T'); // pressure switch to toggle the door open
 
 // Stepping blocks to make elevator D climb reachable for BFS
-solidRect(131, 131, 18, 18);
-solidRect(131, 131, 15, 15);
-solidRect(131, 131, 12, 12);
-solidRect(131, 131, 9, 9);
+solidRect(131, 131, 20, 20); // stands on y=19
+solidRect(131, 131, 17, 17); // stands on y=16
+solidRect(131, 131, 14, 14); // stands on y=13
+solidRect(131, 131, 11, 11); // stands on y=10
 
 // ── 11. SECTION 10 — Chaos Room (x = 129 to 148 upper) ──
 solidRect(128, 130, 9, 9); // landing after door (stands on y=8)
@@ -149,9 +149,9 @@ export const LEVEL_03: LevelData = {
     { type: 'breakable', x: 75, y: 14, w: 2, h: 0.5, breakDelay: 0.5, respawn: 2.5 },
 
     // Section 6: Combined vertical mover + breakable + vanish
-    { type: 'mover', x: 84, y: 11, w: 3, h: 0.5, axis: 'y', range: 5, speed: 60 },
-    { type: 'breakable', x: 89, y: 10, w: 2, h: 0.5, breakDelay: 0.4, respawn: 2.0 },
-    { type: 'vanish', x: 93, y: 12, w: 2, h: 0.5, onTime: 1.2, offTime: 1.2 },
+    { type: 'mover', x: 84, y: 14, w: 3, h: 0.5, axis: 'y', range: 4, speed: 60 },
+    { type: 'breakable', x: 89, y: 13, w: 2, h: 0.5, breakDelay: 0.4, respawn: 2.0 },
+    { type: 'vanish', x: 93, y: 15, w: 2, h: 0.5, onTime: 1.2, offTime: 1.2 },
 
     // Section 7: Gravity ceiling breakable + horizontal mover
     { type: 'breakable', x: 103, y: 6, w: 2, h: 0.5, breakDelay: 0.4, respawn: 2.0 },
