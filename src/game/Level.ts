@@ -191,10 +191,18 @@ export class Level implements SolidGrid {
       if (s.mode === 'hold') {
         if (this.channels[s.channel] !== over) { this.channels[s.channel] = over; changed = true; }
       } else if (over && !was) {
-        this.toggleChannel(s.channel);
-        changed = true;
+        if (s.channel === 'exit_door') {
+          if (!this.channels[s.channel]) {
+            this.channels[s.channel] = true;
+            changed = true;
+          }
+        } else {
+          this.toggleChannel(s.channel);
+          changed = true;
+        }
       }
-      this.switchOccupied[i] = over;
+      // If exit_door is already open, keep switchOccupied as true so it doesn't double-trigger
+      this.switchOccupied[i] = s.channel === 'exit_door' && this.channels[s.channel] ? true : over;
     });
     return changed;
   }

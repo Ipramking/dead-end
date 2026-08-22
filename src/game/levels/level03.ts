@@ -108,7 +108,8 @@ solidRect(128, 130, 9, 9); // landing after door (stands on y=8)
 solidRect(132, 134, 14, 15); // floor base under elevator C
 
 // ── 12. SECTION 11 & 12 — Final Approach to Portal (x = 148 back to 8) ──
-solidRect(8, 148, 8, 9); // long final backtrack corridor floor (stands on y=7)
+solidRect(8, 130, 8, 9); // long final backtrack corridor floor (left part)
+solidRect(136, 148, 8, 9); // long final backtrack corridor floor (right part, leaving x=131..135 open for the climb!)
 
 // ── Spike the open pits: falling into a bottomed-out gap should KILL (respawn)
 // rather than strand you. Every route is on the elevated terrain, so the pit
