@@ -298,7 +298,11 @@ export class Level implements SolidGrid {
     const tx = t.x * TILE;
     const ty = t.y * TILE;
     // Add a 4-pixel upward tolerance so standing exactly on a tile triggers it reliably.
-    return body.right > tx && body.left < tx + TILE && body.bottom > ty - 4 && body.top < ty + TILE;
+    const normalOverlap = body.right > tx && body.left < tx + TILE && body.bottom > ty - 4 && body.top < ty + TILE;
+    // For inverted gravity/upside-down navigation, also trigger if the player is directly above the switch on the ceiling.
+    const columnMatch = body.right > tx && body.left < tx + TILE;
+    const isAboveSwitch = body.bottom < ty - TILE;
+    return normalOverlap || (columnMatch && isAboveSwitch);
   }
 
   // ── rendering ─────────────────────────────────────────────

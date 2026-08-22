@@ -429,9 +429,8 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     this.time.delayedCall(700, () => this.tryAsk('death'));
   }
 
-  /** Spawn the previous attempt's ghost — a faint dot that zips through the
-   *  whole run in under a second, then vanishes. Blink and you miss it; watch
-   *  and it shows you exactly where you went wrong (and where it died). */
+  /** Spawn the previous attempt's ghost — a faint cyan shadow that zips through the
+   *  whole run at normal speed, drawing a trail showing exactly where you went. */
   private startGhost(): void {
     this.ghost?.destroy();
     this.ghost = undefined;
@@ -439,12 +438,11 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     if (!path || path.length < 6) return;
     if (getGame().save.get().settings.reducedMotion) return;
     this.ghostIdx = 0;
-    // Always finish in ~55 frames (~0.9s) no matter how long the run was.
-    this.ghostStride = Math.max(4, Math.floor(path.length / 55));
-    this.ghost = this.add.circle(path[0].x, path[0].y, 6, 0xffffff, 0.22).setDepth(2);
+    this.ghostStride = 1; // Play at normal real-time speed
+    this.ghost = this.add.circle(path[0].x, path[0].y, 8, 0x00d1ff, 0.35).setDepth(2);
   }
 
-  /** Advance the ghost fast; fade + destroy it when it reaches the death spot. */
+  /** Advance the ghost at normal speed; draw a fading trail particle. */
   private tickGhost(): void {
     const g = this.ghost;
     const path = this.ghostPath;
@@ -453,7 +451,17 @@ export class GameScene extends Phaser.Scene implements GameplayHooks {
     if (this.ghostIdx >= path.length) { g.destroy(); this.ghost = undefined; return; }
     const p = path[this.ghostIdx];
     g.setPosition(p.x, p.y);
-    g.setAlpha(0.22 * (1 - this.ghostIdx / path.length)); // fainter as it nears its death
+    g.setAlpha(0.35 * (1 - this.ghostIdx / path.length));
+
+    // Spawn a fading trail circle
+    const trail = this.add.circle(p.x, p.y, 6, 0x00d1ff, 0.18).setDepth(2);
+    this.tweens.add({
+      targets: trail,
+      alpha: 0,
+      scale: 0.5,
+      duration: 350,
+      onComplete: () => trail.destroy()
+    });
   }
 
   /** The "it remembers you" promise as GAMEPLAY: deep in, the game reads your
