@@ -297,7 +297,8 @@ export class Level implements SolidGrid {
   private overlapsTile(body: PhysicsBody, t: Pt): boolean {
     const tx = t.x * TILE;
     const ty = t.y * TILE;
-    return body.right > tx && body.left < tx + TILE && body.bottom > ty && body.top < ty + TILE;
+    // Add a 4-pixel upward tolerance so standing exactly on a tile triggers it reliably.
+    return body.right > tx && body.left < tx + TILE && body.bottom > ty - 4 && body.top < ty + TILE;
   }
 
   // ── rendering ─────────────────────────────────────────────
